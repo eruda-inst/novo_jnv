@@ -1,3 +1,5 @@
+from typing import Any
+
 from sqlalchemy import TIMESTAMP, Column, ForeignKey, Integer, String, func
 
 from noname.v1 import database
@@ -18,3 +20,11 @@ class ActiveRefreshTokenModel(database.Base):
         nullable=False,
         index=True,
     )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "jti": self.jti,
+            "expires_at": self.expires_at,
+            "created_at": self.created_at,
+            "user_id": self.user_id,
+        }
