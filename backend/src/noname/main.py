@@ -12,12 +12,12 @@ scheduler = AsyncIOScheduler()
 
 async def run_delete_expired_access_tokens():
     async with asynccontextmanager(database.get_db)() as db:
-        await services.delete_expired_access_tokens(db=db)
+        await services.delete_expired_access_tokens(db)
 
 
 async def run_delete_expired_refresh_tokens():
     async with asynccontextmanager(database.get_db)() as db:
-        await services.delete_expired_refresh_tokens(db=db)
+        await services.delete_expired_refresh_tokens(db)
 
 
 @asynccontextmanager
