@@ -98,3 +98,30 @@ async def update_user_by(
     await db.refresh(user)
 
     return user
+
+
+async def delete_user_by(db: AsyncSession, id: PositiveInt | None = None) -> None:
+    if id is not None:
+        stmt = select(models.UserModel).where(models.UserModel.id == id)
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Forneça ID."
+        )
+
+    user = (await db.execute(stmt)).scalar_one_or_none()
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado."
+        )
+
+    await db.delete(user)
+
+    try:
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Falha ao remover usuário.",
+        )

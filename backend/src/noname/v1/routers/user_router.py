@@ -82,3 +82,22 @@ async def update(
     """
     updated_user = await cruds.update_user_by(db=db, id=id, data=data)
     return schemas.UserOutSchema.model_validate(updated_user)
+
+
+@user_router.delete(
+    path="/", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a user."
+)
+async def delete_by(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("usuarios:apagar"))],
+    id: Annotated[
+        int | None,
+        Query(ge=1, description="ID of the user.", examples=[1]),
+    ] = None,
+) -> None:
+    """
+    Delete a user identified by its attributes.
+
+    Removes the user with the given attribute from the database. Returns no content on success (HTTP 204).
+    """
+    await cruds.delete_user_by(db=db, id=id)
