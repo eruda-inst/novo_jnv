@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     database_url_sync: str = Field(default="...")
     database_url_async: str = Field(default="...")
 
+    default_user_email: str = Field(default="...")
+    default_user_full_name: str = Field(default="...")
+    default_user_password: SecretStr = Field(default=SecretStr("..."))
+
     jwt_access_token_expire_minutes: PositiveInt = Field(default=1)
     jwt_algorithm: str = Field(default="...")
     jwt_refresh_token_expire_days: PositiveInt = Field(default=1)
