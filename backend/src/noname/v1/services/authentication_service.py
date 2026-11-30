@@ -7,8 +7,10 @@ import jwt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from fastapi import HTTPException, status
+from fastapi.logger import logger
 from pydantic import PositiveInt
-from sqlalchemy import select
+from sqlalchemy import delete, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from noname.v1 import config, models, schemas
@@ -172,3 +174,33 @@ async def refresh(db: AsyncSession, refresh_token: str) -> schemas.TokenOutSchem
     await db.commit()
 
     return schemas.TokenOutSchema(access_token=new_access, refresh_token=new_refresh)
+
+
+async def delete_expired_access_tokens(db: AsyncSession) -> None:
+    now = dt.datetime.now(dt.UTC)
+    stmt = delete(models.RevokedAccessTokenModel).where(
+        models.RevokedAccessTokenModel.expires_at < now
+    )
+
+    try:
+        await db.execute(stmt)
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        logger.exception("Erro ao limpar access tokens expirados.")
+        raise
+
+
+async def delete_expired_refresh_tokens(db: AsyncSession):
+    now = dt.datetime.now(dt.UTC)
+    stmt = delete(models.ActiveRefreshTokenModel).where(
+        models.ActiveRefreshTokenModel.expires_at < now
+    )
+
+    try:
+        await db.execute(stmt)
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        logger.exception("Erro ao limpar access tokens expirados.")
+        raise

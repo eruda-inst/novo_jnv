@@ -1,15 +1,46 @@
 from contextlib import asynccontextmanager
 
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import HttpUrl
 
-from noname.v1 import api, schemas
+from noname.v1 import api, config, database, schemas, services
+
+scheduler = AsyncIOScheduler()
+
+
+async def run_delete_expired_access_tokens():
+    async with asynccontextmanager(database.get_db)() as db:
+        await services.delete_expired_access_tokens(db=db)
+
+
+async def run_delete_expired_refresh_tokens():
+    async with asynccontextmanager(database.get_db)() as db:
+        await services.delete_expired_refresh_tokens(db=db)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    scheduler.add_job(
+        func=run_delete_expired_access_tokens,
+        trigger="interval",
+        minutes=60,
+        id="delete_expired_access_tokens",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        func=run_delete_expired_refresh_tokens,
+        trigger="cron",
+        hour=3,
+        minute=30,
+        timezone=config.settings.timezone,
+        id="delete_expired_refresh_tokens",
+        replace_existing=True,
+    )
+    scheduler.start()
     yield
+    scheduler.shutdown()
 
 
 app = FastAPI(
