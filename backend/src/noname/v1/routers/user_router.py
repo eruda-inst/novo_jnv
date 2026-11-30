@@ -63,3 +63,22 @@ async def get_all_by(
         data=[schemas.UserOutSchema.model_validate(user) for user in users],
         meta=schemas.MetaOutSchema(page=page, item_count=item_count, limit=limit),
     )
+
+
+@user_router.patch(path="/", summary="Update an existing user.")
+async def update(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("usuarios:editar"))],
+    data: Annotated[schemas.UserUpdateSchema, Body(description="Data of the user.")],
+    id: Annotated[
+        int | None,
+        Query(ge=1, description="ID of the user.", examples=[1]),
+    ] = None,
+) -> schemas.UserOutSchema:
+    """
+    Partially update a user identified by its attributes.
+
+    Applies the provided fields from the update schema to the user with the given attribute and returns the updated user record.
+    """
+    updated_user = await cruds.update_user_by(db=db, id=id, data=data)
+    return schemas.UserOutSchema.model_validate(updated_user)
