@@ -1,4 +1,8 @@
+from collections.abc import Sequence
+
 from fastapi import HTTPException, status
+from pydantic import NonNegativeInt, PositiveInt
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,3 +26,38 @@ async def create_user(db: AsyncSession, data: schemas.UserInSchema) -> models.Us
     await db.refresh(new_user)
 
     return new_user
+
+
+async def read_all_users_by(
+    db: AsyncSession,
+    page: PositiveInt,
+    limit: PositiveInt,
+    full_name: str | None = None,
+    email: str | None = None,
+    is_active: bool | None = None,
+) -> tuple[NonNegativeInt, Sequence[models.UserModel]]:
+    stmt = select(models.UserModel)
+    count_stmt = select(func.count(models.UserModel.id))
+
+    if full_name is not None:
+        stmt = stmt.where(models.UserModel.full_name.ilike(f"%{full_name}%"))
+        count_stmt = count_stmt.where(
+            models.UserModel.full_name.ilike(f"%{full_name}%")
+        )
+    if email is not None:
+        stmt = stmt.where(models.UserModel.email.ilike(f"%{email}%"))
+        count_stmt = count_stmt.where(models.UserModel.email.ilike(f"%{email}%"))
+    if is_active is not None:
+        stmt = stmt.where(models.UserModel.is_active == is_active)
+        count_stmt = count_stmt.where(models.UserModel.is_active == is_active)
+
+    item_count = (await db.execute(count_stmt)).scalar()
+    item_count = item_count if item_count is not None else 0
+
+    stmt = stmt.order_by(models.UserModel.id.desc())
+
+    offset = (page - 1) * limit
+    stmt = stmt.offset(offset).limit(limit)
+
+    users = (await db.execute(stmt)).scalars().all()
+    return item_count, users

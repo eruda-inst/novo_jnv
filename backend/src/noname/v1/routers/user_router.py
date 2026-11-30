@@ -1,9 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, status
+from fastapi import APIRouter, Body, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import cruds, database, dependencies, schemas
+from .. import cruds, database, dependencies, schemas, utilities
 
 user_router = APIRouter(prefix="/user", tags=["Users"])
 
@@ -25,3 +25,41 @@ async def create(
     """
     created_user = await cruds.create_user(db=db, data=data)
     return schemas.UserOutSchema.model_validate(created_user)
+
+
+@user_router.get(path="/", summary="List users with filters and pagination.")
+async def get_all_by(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("usuarios:ver"))],
+    page: utilities.PageQueryParameter = 1,
+    limit: utilities.LimitQueryParameter = 10,
+    full_name: Annotated[
+        str | None,
+        Query(description="Partial filter by full name.", examples=["John Doe"]),
+    ] = None,
+    email: Annotated[
+        str | None,
+        Query(description="Partial filter by e-mail.", examples=["email@email.com"]),
+    ] = None,
+    is_active: Annotated[
+        bool | None,
+        Query(description="Filter by status.", examples=[True]),
+    ] = None,
+) -> schemas.ListOutSchema[schemas.UserOutSchema]:
+    """
+    Retrieve a paginated list of users, optionally filtered.
+
+    Supports partial matching on `full_name` and `email`, and exact matching on `is_active`. Results are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    """
+    item_count, users = await cruds.read_all_users_by(
+        db=db,
+        page=page,
+        limit=limit,
+        full_name=full_name,
+        email=email,
+        is_active=is_active,
+    )
+    return schemas.ListOutSchema[schemas.UserOutSchema](
+        data=[schemas.UserOutSchema.model_validate(user) for user in users],
+        meta=schemas.MetaOutSchema(page=page, item_count=item_count, limit=limit),
+    )
