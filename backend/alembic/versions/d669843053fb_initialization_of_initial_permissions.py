@@ -91,7 +91,7 @@ def upgrade() -> None:
             sa.text("""
                 INSERT INTO permissions (name, code, description)
                 SELECT :name, :code, :description
-                WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE code = :code)
+                WHERE NOT EXISTS (SELECT 1 FROM permissions WHERE code = :code);
             """).bindparams(
                 name=permission["name"],
                 code=permission["code"],
@@ -104,7 +104,7 @@ def downgrade() -> None:
     for permission in PERMISSIONS:
         op.execute(
             sa.text("""
-                DELETE FROM permissions WHERE code = :code
+                DELETE FROM permissions WHERE code = :code;
             """).bindparams(
                 code=permission["code"],
             )
