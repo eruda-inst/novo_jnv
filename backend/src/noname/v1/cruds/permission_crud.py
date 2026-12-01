@@ -29,3 +29,45 @@ async def create_permission(
     await db.refresh(new_permission)
 
     return new_permission
+
+
+async def get_permission_by(
+    db: AsyncSession,
+    id: PositiveInt | None = None,
+    name: str | None = None,
+    code: str | None = None,
+    is_active: bool | None = None,
+    role_id: PositiveInt | None = None,
+    load_roles: bool | None = False,
+) -> models.PermissionModel:
+    if id is not None:
+        stmt = select(models.PermissionModel).where(models.PermissionModel.id == id)
+    elif name is not None:
+        stmt = select(models.PermissionModel).where(models.PermissionModel.name == name)
+    elif code is not None:
+        stmt = select(models.PermissionModel).where(models.PermissionModel.code == code)
+    elif is_active is not None:
+        stmt = select(models.PermissionModel).where(
+            models.PermissionModel.is_active == is_active
+        )
+    elif role_id is not None:
+        stmt = select(models.PermissionModel).where(
+            models.PermissionModel.roles.any(models.RoleModel.id == role_id)
+        )
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Forneça ID, name, code, is_active ou role_id.",
+        )
+
+    if load_roles:
+        stmt = stmt.options(selectinload(models.PermissionModel.roles))
+
+    permission = (await db.execute(stmt)).scalar_one_or_none()
+
+    if permission is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Permissão não encontrada."
+        )
+
+    return permission

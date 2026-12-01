@@ -27,3 +27,31 @@ async def create(
     """
     created_permission = await cruds.create_permission(db=db, data=data)
     return schemas.PermissionOutSchema.model_validate(created_permission)
+
+
+@permission_router.get(path="/", summary="Retrieve a permission.")
+async def get_by(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("permissoes:ver"))],
+    id: Annotated[int | None, Query(ge=1, description="Filter by ID.")] = None,
+    name: Annotated[str | None, Query(description="Partial filter by name.")] = None,
+    code: Annotated[str | None, Query(description="Partial filter by code.")] = None,
+    is_active: Annotated[bool | None, Query(description="Filter by status.")] = None,
+    role_id: Annotated[
+        int | None, Query(ge=1, description="Filter by role ID.")
+    ] = None,
+) -> schemas.PermissionOutSchema:
+    """
+    Retrieve a permission by its attributes.
+
+    Supports matching on `ID`, `name`, `code`, `is_active`, and `role_id`.
+    """
+    permission = await cruds.get_permission_by(
+        db=db,
+        id=id,
+        name=name,
+        code=code,
+        is_active=is_active,
+        role_id=role_id,
+    )
+    return schemas.PermissionOutSchema.model_validate(permission)
