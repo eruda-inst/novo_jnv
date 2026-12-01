@@ -37,7 +37,6 @@ async def get_permission_by(
     name: str | None = None,
     code: str | None = None,
     is_active: bool | None = None,
-    role_id: PositiveInt | None = None,
     load_roles: bool | None = False,
 ) -> models.PermissionModel:
     if id is not None:
@@ -49,10 +48,6 @@ async def get_permission_by(
     elif is_active is not None:
         stmt = select(models.PermissionModel).where(
             models.PermissionModel.is_active == is_active
-        )
-    elif role_id is not None:
-        stmt = select(models.PermissionModel).where(
-            models.PermissionModel.roles.any(models.RoleModel.id == role_id)
         )
     else:
         raise HTTPException(
@@ -80,6 +75,7 @@ async def get_all_permissions_by(
     name: str | None = None,
     code: str | None = None,
     is_active: bool | None = None,
+    role_id: PositiveInt | None = None,
 ) -> tuple[NonNegativeInt, Sequence[models.PermissionModel]]:
     stmt = select(models.PermissionModel)
     count_stmt = select(func.count(models.PermissionModel.id))
@@ -93,6 +89,13 @@ async def get_all_permissions_by(
     if is_active is not None:
         stmt = stmt.where(models.PermissionModel.is_active == is_active)
         count_stmt = count_stmt.where(models.PermissionModel.is_active == is_active)
+    if role_id is not None:
+        stmt = select(models.PermissionModel).where(
+            models.PermissionModel.roles.any(models.RoleModel.id == role_id)
+        )
+        count_stmt = count_stmt.where(
+            models.PermissionModel.roles.any(models.RoleModel.id == role_id)
+        )
 
     item_count = (await db.execute(count_stmt)).scalar()
     item_count = item_count if item_count is not None else 0

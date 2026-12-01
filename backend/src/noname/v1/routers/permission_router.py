@@ -37,22 +37,14 @@ async def get_by(
     name: Annotated[str | None, Query(description="Partial filter by name.")] = None,
     code: Annotated[str | None, Query(description="Partial filter by code.")] = None,
     is_active: Annotated[bool | None, Query(description="Filter by status.")] = None,
-    role_id: Annotated[
-        int | None, Query(ge=1, description="Filter by role ID.")
-    ] = None,
 ) -> schemas.PermissionOutSchema:
     """
     Retrieve a permission by its attributes.
 
-    Supports matching on `ID`, `name`, `code`, `is_active`, and `role_id`.
+    Supports matching on `ID`, `name`, `code` and `is_active`.
     """
     permission = await cruds.get_permission_by(
-        db=db,
-        id=id,
-        name=name,
-        code=code,
-        is_active=is_active,
-        role_id=role_id,
+        db=db, id=id, name=name, code=code, is_active=is_active
     )
     return schemas.PermissionOutSchema.model_validate(permission)
 
@@ -68,11 +60,14 @@ async def get_all_by(
     name: Annotated[str | None, Query(description="Partial filter by name.")] = None,
     code: Annotated[str | None, Query(description="Partial filter by code.")] = None,
     is_active: Annotated[bool | None, Query(description="Filter by status.")] = None,
+    role_id: Annotated[
+        int | None, Query(ge=1, description="Filter by role ID.")
+    ] = None,
 ) -> schemas.ListOutSchema[schemas.PermissionOutSchema]:
     """
     Retrieve a paginated list of permissions, optionally filtered.
 
-    Supports partial matching on `name` and `code`, and exact matching on `is_active`. Results are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Supports partial matching on `name` and `code`, and exact matching on `is_active` and `role_id`. Results are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
     item_count, permissions = await cruds.get_all_permissions_by(
         db=db,
@@ -81,6 +76,7 @@ async def get_all_by(
         name=name,
         code=code,
         is_active=is_active,
+        role_id=role_id,
     )
     return schemas.ListOutSchema[schemas.PermissionOutSchema](
         data=[
