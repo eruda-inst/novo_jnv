@@ -104,3 +104,42 @@ async def get_all_permissions_by(
 
     permissions = (await db.execute(stmt)).scalars().all()
     return item_count, permissions
+
+
+async def update_permission_by(
+    db: AsyncSession,
+    data: schemas.PermissionUpdateSchema,
+    id: PositiveInt | None = None,
+) -> models.PermissionModel:
+    if id is not None:
+        stmt = select(models.PermissionModel).where(models.PermissionModel.id == id)
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Forneça ID."
+        )
+
+    permission = (await db.execute(stmt)).scalar_one_or_none()
+
+    if permission is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Permissão não encontrada."
+        )
+
+    update_data = data.model_dump(exclude_none=True)
+
+    for field, value in update_data.items():
+        setattr(permission, field, value)
+
+    db.add(permission)
+
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Permissão já existe."
+        )
+
+    await db.refresh(permission)
+
+    return permission

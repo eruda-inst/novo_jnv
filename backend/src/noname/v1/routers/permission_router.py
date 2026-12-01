@@ -89,3 +89,21 @@ async def get_all_by(
         ],
         meta=schemas.MetaOutSchema(page=page, item_count=item_count, limit=limit),
     )
+
+
+@permission_router.patch(path="/", summary="Update an existing permission.")
+async def update_by(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("permissoes:editar"))],
+    data: Annotated[
+        schemas.PermissionUpdateSchema, Body(description="Data of the permission.")
+    ],
+    id: Annotated[int | None, Query(ge=1, description="ID of the permission.")] = None,
+) -> schemas.PermissionOutSchema:
+    """
+    Partially update a user identified by its attributes.
+
+    Applies the provided fields from the update schema to the permission with the given attribute and returns the updated permission record.
+    """
+    updated_permission = await cruds.update_permission_by(db=db, id=id, data=data)
+    return schemas.PermissionOutSchema.model_validate(updated_permission)
