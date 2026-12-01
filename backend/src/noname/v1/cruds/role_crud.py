@@ -10,6 +10,15 @@ from sqlalchemy.orm import selectinload
 from noname.v1 import models, schemas
 
 
+async def _is_super_admin(db: AsyncSession, user_id: PositiveInt) -> bool:
+    stmt = select(models.RoleModel.id).where(
+        models.RoleModel.code == "super_administrador",
+        models.RoleModel.is_active.is_(True),
+        models.RoleModel.users.any(models.UserModel.id == user_id),
+    )
+    return (await db.execute(stmt)).scalar_one_or_none() is not None
+
+
 async def create_role(db: AsyncSession, data: schemas.RoleInSchema) -> models.RoleModel:
     role_data = data.model_dump()
     new_role = models.RoleModel(**role_data)
@@ -107,7 +116,10 @@ async def get_all_roles_by(
 
 
 async def update_role_by(
-    db: AsyncSession, data: schemas.RoleUpdateSchema, id: PositiveInt | None = None
+    db: AsyncSession,
+    current_user_id: PositiveInt,
+    data: schemas.RoleUpdateSchema,
+    id: PositiveInt | None = None,
 ) -> models.RoleModel:
     if id is not None:
         stmt = select(models.RoleModel).where(models.RoleModel.id == id)
@@ -124,6 +136,18 @@ async def update_role_by(
         )
 
     update_data = data.model_dump(exclude_none=True)
+
+    if bool(
+        (
+            role.code == "super_administrador"
+            or update_data.get("code") == "super_administrador"
+        )
+        and not await _is_super_admin(db=db, user_id=current_user_id)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Apenas super administradores podem editar o perfil super_administrador.",
+        )
 
     for field, value in update_data.items():
         setattr(role, field, value)

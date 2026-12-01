@@ -3,6 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Body, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from noname.v1 import models
+
 from .. import cruds, database, dependencies, schemas, utilities
 
 role_router = APIRouter(prefix="/roles", tags=["Roles"])
@@ -81,15 +83,21 @@ async def get_all_by(
 async def update_by(
     db: DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("perfis:editar"))],
+    current_user: Annotated[models.UserModel, Depends(dependencies.get_current_user)],
     data: Annotated[schemas.RoleUpdateSchema, Body(description="Data of the role.")],
     id: Annotated[int | None, Query(ge=1, description="ID of the role.")] = None,
 ) -> schemas.RoleOutSchema:
     """
-    Partially update a user identified by its attributes.
+    Partially update a role identified by its attributes.
 
     Applies the provided fields from the update schema to the role with the given attribute and returns the updated role record.
     """
-    updated_role = await cruds.update_role_by(db=db, id=id, data=data)
+    updated_role = await cruds.update_role_by(
+        db=db,
+        current_user_id=current_user.id,  # type: ignore
+        id=id,
+        data=data,
+    )
     return schemas.RoleOutSchema.model_validate(updated_role)
 
 
