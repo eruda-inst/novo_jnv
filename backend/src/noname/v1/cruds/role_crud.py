@@ -212,3 +212,79 @@ async def delete_role_by(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Falha ao remover perfil.",
         )
+
+
+async def add_permissions_to_role_by(
+    db: AsyncSession,
+    current_user_id: PositiveInt,
+    permissions: list[PositiveInt],
+    role_id: PositiveInt | None = None,
+) -> None:
+    if role_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Forneça role_id."
+        )
+
+    role_stmt = (
+        select(models.RoleModel)
+        .where(models.RoleModel.id == role_id)
+        .options(selectinload(models.RoleModel.permissions))
+    )
+    target_role = (await db.execute(role_stmt)).scalar_one_or_none()
+
+    if target_role is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Perfil não encontrado."
+        )
+
+    if bool(
+        target_role.code == "super_administrador"
+        and not await _is_super_admin(db=db, user_id=current_user_id)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Apenas super administradores podem editar o perfil super_administrador.",
+        )
+
+    unique_permission_ids = list(dict.fromkeys(permissions))
+    found_permissions: list[models.PermissionModel] = []
+
+    if unique_permission_ids:
+        permissions_stmt = select(models.PermissionModel).where(
+            models.PermissionModel.id.in_(unique_permission_ids)
+        )
+        found_permissions = list((await db.execute(permissions_stmt)).scalars().all())
+
+        found_ids = {int(p.id) for p in found_permissions}  # type: ignore
+        missing_ids = [pid for pid in unique_permission_ids if pid not in found_ids]
+        if missing_ids:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Permissões não encontradas: {missing_ids}.",
+            )
+
+        inactive_codes = [
+            str(p.code) for p in found_permissions if not bool(p.is_active)
+        ]
+        if inactive_codes:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Permissões inativas não podem ser atribuídas: {inactive_codes}.",
+            )
+
+    existing_permission_ids = {
+        int(p.id)
+        for p in target_role.permissions  # type: ignore
+    }
+    for permission in found_permissions:
+        if int(permission.id) not in existing_permission_ids:  # type: ignore
+            target_role.permissions.append(permission)
+
+    try:
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Falha ao atribuir permissões ao perfil.",
+        )

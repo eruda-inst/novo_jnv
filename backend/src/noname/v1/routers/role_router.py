@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, Query, status
+from pydantic import PositiveInt
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from noname.v1 import models
@@ -122,4 +123,32 @@ async def delete_by(
         db=db,
         current_user_id=current_user.id,  # type: ignore
         id=id,
+    )
+
+
+@role_router.post(
+    path="/permissions/",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Assign permissions to a role.",
+)
+async def add_permissions_by(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("perfis:editar"))],
+    current_user: Annotated[models.UserModel, Depends(dependencies.get_current_user)],
+    permissions: Annotated[
+        list[PositiveInt],
+        Body(embed=True, description="IDs of the permissions.", examples=[[1, 2, 3]]),
+    ],
+    role_id: Annotated[int | None, Query(ge=1, description="ID of the role.")] = None,
+) -> None:
+    """
+    Assign one or more permissions to a role identified by ID.
+
+    Adds the specified active permissions to the target role without removing existing ones. Returns no content on success (HTTP 204).
+    """
+    await cruds.add_permissions_to_role_by(
+        db=db,
+        current_user_id=current_user.id,  # type: ignore
+        permissions=permissions,
+        role_id=role_id,
     )

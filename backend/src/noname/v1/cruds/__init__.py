@@ -6,6 +6,7 @@ from .permission_crud import (
     update_permission_by,
 )
 from .role_crud import (
+    add_permissions_to_role_by,
     create_role,
     delete_role_by,
     get_all_roles_by,
@@ -22,6 +23,7 @@ from .user_crud import (
 )
 
 __all__ = [
+    "add_permissions_to_role_by",
     "add_roles_to_user_by",
     "create_permission",
     "create_role",
