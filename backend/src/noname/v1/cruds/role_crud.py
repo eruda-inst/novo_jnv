@@ -1,6 +1,8 @@
+from collections.abc import Sequence
+
 from fastapi import HTTPException, status
-from pydantic import PositiveInt
-from sqlalchemy import select
+from pydantic import NonNegativeInt, PositiveInt
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -63,3 +65,44 @@ async def get_role_by(
         )
 
     return role
+
+
+async def get_all_roles_by(
+    db: AsyncSession,
+    page: PositiveInt,
+    limit: PositiveInt,
+    name: str | None = None,
+    code: str | None = None,
+    is_active: bool | None = None,
+    user_id: PositiveInt | None = None,
+) -> tuple[NonNegativeInt, Sequence[models.RoleModel]]:
+    stmt = select(models.RoleModel)
+    count_stmt = select(func.count(models.RoleModel.id))
+
+    if name is not None:
+        stmt = stmt.where(models.RoleModel.name.ilike(f"%{name}%"))
+        count_stmt = count_stmt.where(models.RoleModel.name.ilike(f"%{name}%"))
+    if code is not None:
+        stmt = stmt.where(models.RoleModel.code.ilike(f"%{code}%"))
+        count_stmt = count_stmt.where(models.RoleModel.code.ilike(f"%{code}%"))
+    if is_active is not None:
+        stmt = stmt.where(models.RoleModel.is_active == is_active)
+        count_stmt = count_stmt.where(models.RoleModel.is_active == is_active)
+    if user_id is not None:
+        stmt = select(models.RoleModel).where(
+            models.RoleModel.users.any(models.UserModel.id == user_id)
+        )
+        count_stmt = count_stmt.where(
+            models.RoleModel.users.any(models.UserModel.id == user_id)
+        )
+
+    item_count = (await db.execute(count_stmt)).scalar()
+    item_count = item_count if item_count is not None else 0
+
+    stmt = stmt.order_by(models.RoleModel.id.desc())
+
+    offset = (page - 1) * limit
+    stmt = stmt.offset(offset).limit(limit)
+
+    permissions = (await db.execute(stmt)).scalars().all()
+    return item_count, permissions

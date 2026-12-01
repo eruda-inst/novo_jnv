@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Body, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import cruds, database, dependencies, schemas
+from .. import cruds, database, dependencies, schemas, utilities
 
 role_router = APIRouter(prefix="/roles", tags=["Roles"])
 
@@ -42,3 +42,36 @@ async def get_by(
     """
     role = await cruds.get_role_by(db=db, id=id, name=name, code=code)
     return schemas.PermissionOutSchema.model_validate(role)
+
+
+@role_router.get(path="/all/", summary="List roles with filters and pagination.")
+async def get_all_by(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("perfis:ver"))],
+    page: utilities.PageQueryParameter = 1,
+    limit: utilities.LimitQueryParameter = 10,
+    name: Annotated[str | None, Query(description="Partial filter by name.")] = None,
+    code: Annotated[str | None, Query(description="Partial filter by code.")] = None,
+    is_active: Annotated[bool | None, Query(description="Filter by status.")] = None,
+    user_id: Annotated[
+        int | None, Query(ge=1, description="Filter by user ID.")
+    ] = None,
+) -> schemas.ListOutSchema[schemas.RoleOutSchema]:
+    """
+    Retrieve a paginated list of roles, optionally filtered.
+
+    Supports partial matching on `name` and `code`, and exact matching on `is_active` and `user_id`. Results are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    """
+    item_count, roles = await cruds.get_all_roles_by(
+        db=db,
+        page=page,
+        limit=limit,
+        name=name,
+        code=code,
+        is_active=is_active,
+        user_id=user_id,
+    )
+    return schemas.ListOutSchema[schemas.RoleOutSchema](
+        data=[schemas.RoleOutSchema.model_validate(role) for role in roles],
+        meta=schemas.MetaOutSchema(page=page, item_count=item_count, limit=limit),
+    )
