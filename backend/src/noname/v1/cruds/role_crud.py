@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from fastapi import HTTPException, status
 from pydantic import NonNegativeInt, PositiveInt
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -141,3 +141,30 @@ async def update_role_by(
     await db.refresh(role)
 
     return role
+
+
+async def delete_role_by(db: AsyncSession, id: PositiveInt | None = None) -> None:
+    if id is not None:
+        stmt = select(models.RoleModel).where(models.RoleModel.id == id)
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Forneça ID."
+        )
+
+    role = (await db.execute(stmt)).scalar_one_or_none()
+
+    if role is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Perfil não encontrado."
+        )
+
+    await db.delete(role)
+
+    try:
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Falha ao remover perfil.",
+        )
