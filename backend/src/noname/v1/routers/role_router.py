@@ -37,14 +37,14 @@ async def get_by(
     id: Annotated[int | None, Query(ge=1, description="Filter by ID.")] = None,
     name: Annotated[str | None, Query(description="Filter by name.")] = None,
     code: Annotated[str | None, Query(description="Filter by code.")] = None,
-) -> schemas.PermissionOutSchema:
+) -> schemas.RoleOutSchema:
     """
     Retrieve a role by its attributes.
 
     Supports matching on `ID`, `name` and `code`.
     """
     role = await cruds.get_role_by(db=db, id=id, name=name, code=code)
-    return schemas.PermissionOutSchema.model_validate(role)
+    return schemas.RoleOutSchema.model_validate(role)
 
 
 @role_router.get(path="/all/", summary="List roles with filters and pagination.")

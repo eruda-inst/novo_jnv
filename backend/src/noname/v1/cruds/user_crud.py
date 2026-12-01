@@ -10,6 +10,15 @@ from sqlalchemy.orm import selectinload
 from noname.v1 import models, schemas
 
 
+async def _is_super_admin(db: AsyncSession, user_id: PositiveInt) -> bool:
+    stmt = select(models.RoleModel.id).where(
+        models.RoleModel.code == "super_administrador",
+        models.RoleModel.is_active.is_(True),
+        models.RoleModel.users.any(models.UserModel.id == user_id),
+    )
+    return (await db.execute(stmt)).scalar_one_or_none() is not None
+
+
 async def create_user(db: AsyncSession, data: schemas.UserInSchema) -> models.UserModel:
     user_data = data.model_dump()
     new_user = models.UserModel(**user_data)
@@ -187,6 +196,15 @@ async def delete_user_by(
         )
 
 
+async def _is_super_admin(db: AsyncSession, user_id: PositiveInt) -> bool:
+    stmt = select(models.RoleModel.id).where(
+        models.RoleModel.code == "super_administrador",
+        models.RoleModel.is_active.is_(True),
+        models.RoleModel.users.any(models.UserModel.id == user_id),
+    )
+    return (await db.execute(stmt)).scalar_one_or_none() is not None
+
+
 async def add_roles_to_user_by(
     db: AsyncSession,
     current_user_id: PositiveInt,
@@ -210,27 +228,19 @@ async def add_roles_to_user_by(
             status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado."
         )
 
-    if current_user_id != user_id:
-        current_user_stmt = (
-            select(models.UserModel)
-            .where(models.UserModel.id == current_user_id)
-            .options(selectinload(models.UserModel.roles))
-        )
-        current_user = (await db.execute(current_user_stmt)).scalar_one_or_none()
+    current_is_super: bool | None = None
 
-        current_is_super = any(
-            r.code == "super_administrador"
-            for r in (current_user.roles if current_user else [])
-        )
+    if current_user_id != user_id:
         target_is_super = any(
             r.code == "super_administrador" for r in target_user.roles
         )
-
-        if target_is_super and not current_is_super:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Administradores não podem editar super administradores.",
-            )
+        if target_is_super:
+            current_is_super = await _is_super_admin(db=db, user_id=current_user_id)
+            if not current_is_super:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Administradores não podem editar super administradores.",
+                )
 
     unique_role_ids = list(dict.fromkeys(roles))
     found_roles: list[models.RoleModel] = []
@@ -249,6 +259,18 @@ async def add_roles_to_user_by(
                 detail=f"Perfis não encontrados: {missing_ids}.",
             )
 
+        assigning_super_admin = any(
+            r.code == "super_administrador" for r in found_roles
+        )
+        if assigning_super_admin:
+            if current_is_super is None:
+                current_is_super = await _is_super_admin(db=db, user_id=current_user_id)
+            if not current_is_super:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Apenas super administradores podem atribuir o perfil super_administrador.",
+                )
+
         inactive_codes = [str(r.code) for r in found_roles if not bool(r.is_active)]
         if inactive_codes:
             raise HTTPException(
@@ -256,7 +278,7 @@ async def add_roles_to_user_by(
                 detail=f"Perfis inativos não podem ser atribuídos: {inactive_codes}.",
             )
 
-    existing_role_ids = {int(r.id) for r in target_user.roles}
+    existing_role_ids = {int(r.id) for r in target_user.roles}  # type: ignore
     for role in found_roles:
         if int(role.id) not in existing_role_ids:  # type: ignore
             target_user.roles.append(role)

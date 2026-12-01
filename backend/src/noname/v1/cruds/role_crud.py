@@ -96,9 +96,7 @@ async def get_all_roles_by(
         stmt = stmt.where(models.RoleModel.is_active == is_active)
         count_stmt = count_stmt.where(models.RoleModel.is_active == is_active)
     if user_id is not None:
-        stmt = select(models.RoleModel).where(
-            models.RoleModel.users.any(models.UserModel.id == user_id)
-        )
+        stmt = stmt.where(models.RoleModel.users.any(models.UserModel.id == user_id))
         count_stmt = count_stmt.where(
             models.RoleModel.users.any(models.UserModel.id == user_id)
         )
@@ -111,8 +109,8 @@ async def get_all_roles_by(
     offset = (page - 1) * limit
     stmt = stmt.offset(offset).limit(limit)
 
-    permissions = (await db.execute(stmt)).scalars().all()
-    return item_count, permissions
+    roles = (await db.execute(stmt)).scalars().all()
+    return item_count, roles
 
 
 async def update_role_by(
