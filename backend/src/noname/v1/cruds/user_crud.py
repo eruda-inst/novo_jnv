@@ -65,10 +65,17 @@ async def read_all_users_by(
 
 
 async def update_user_by(
-    db: AsyncSession, data: schemas.UserUpdateSchema, id: PositiveInt | None = None
+    db: AsyncSession,
+    current_user_id: PositiveInt,
+    data: schemas.UserUpdateSchema,
+    id: PositiveInt | None = None,
 ) -> models.UserModel:
     if id is not None:
-        stmt = select(models.UserModel).where(models.UserModel.id == id)
+        stmt = (
+            select(models.UserModel)
+            .where(models.UserModel.id == id)
+            .options(selectinload(models.UserModel.roles))
+        )
     else:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Forneça ID."
@@ -80,6 +87,28 @@ async def update_user_by(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado."
         )
+
+    if current_user_id != id:
+        target_is_super = any(r.code == "super_administrador" for r in user.roles)
+
+        if target_is_super:
+            current_user_stmt = (
+                select(models.UserModel)
+                .where(models.UserModel.id == current_user_id)
+                .options(selectinload(models.UserModel.roles))
+            )
+            current_user = (await db.execute(current_user_stmt)).scalar_one_or_none()
+
+            current_is_super = any(
+                r.code == "super_administrador" and bool(r.is_active)
+                for r in (current_user.roles if current_user else [])
+            )
+
+            if not current_is_super:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Administradores não podem editar super administradores.",
+                )
 
     update_data = data.model_dump(exclude_none=True)
 

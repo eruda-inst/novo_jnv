@@ -72,6 +72,7 @@ async def get_all_by(
 async def update(
     db: DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("usuarios:editar"))],
+    current_user: Annotated[models.UserModel, Depends(dependencies.get_current_user)],
     data: Annotated[schemas.UserUpdateSchema, Body(description="Data of the user.")],
     id: Annotated[
         int | None,
@@ -83,7 +84,12 @@ async def update(
 
     Applies the provided fields from the update schema to the user with the given attribute and returns the updated user record.
     """
-    updated_user = await cruds.update_user_by(db=db, id=id, data=data)
+    updated_user = await cruds.update_user_by(
+        db=db,
+        current_user_id=current_user.id,  # type: ignore
+        id=id,
+        data=data,
+    )
     return schemas.UserOutSchema.model_validate(updated_user)
 
 
