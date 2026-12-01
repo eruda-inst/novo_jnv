@@ -36,7 +36,6 @@ async def get_permission_by(
     id: PositiveInt | None = None,
     name: str | None = None,
     code: str | None = None,
-    is_active: bool | None = None,
     load_roles: bool | None = False,
 ) -> models.PermissionModel:
     if id is not None:
@@ -45,14 +44,10 @@ async def get_permission_by(
         stmt = select(models.PermissionModel).where(models.PermissionModel.name == name)
     elif code is not None:
         stmt = select(models.PermissionModel).where(models.PermissionModel.code == code)
-    elif is_active is not None:
-        stmt = select(models.PermissionModel).where(
-            models.PermissionModel.is_active == is_active
-        )
     else:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Forneça ID, name, code, is_active ou role_id.",
+            detail="Forneça ID, name ou code.",
         )
 
     if load_roles:

@@ -34,18 +34,15 @@ async def get_by(
     db: DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("permissoes:ver"))],
     id: Annotated[int | None, Query(ge=1, description="Filter by ID.")] = None,
-    name: Annotated[str | None, Query(description="Partial filter by name.")] = None,
-    code: Annotated[str | None, Query(description="Partial filter by code.")] = None,
-    is_active: Annotated[bool | None, Query(description="Filter by status.")] = None,
+    name: Annotated[str | None, Query(description="Filter by name.")] = None,
+    code: Annotated[str | None, Query(description="Filter by code.")] = None,
 ) -> schemas.PermissionOutSchema:
     """
     Retrieve a permission by its attributes.
 
-    Supports matching on `ID`, `name`, `code` and `is_active`.
+    Supports matching on `ID`, `name` and `code`.
     """
-    permission = await cruds.get_permission_by(
-        db=db, id=id, name=name, code=code, is_active=is_active
-    )
+    permission = await cruds.get_permission_by(db=db, id=id, name=name, code=code)
     return schemas.PermissionOutSchema.model_validate(permission)
 
 

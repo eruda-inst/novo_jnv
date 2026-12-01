@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, status
+from fastapi import APIRouter, Body, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import cruds, database, dependencies, schemas
@@ -25,3 +25,20 @@ async def create(
     """
     created_role = await cruds.create_role(db=db, data=data)
     return schemas.RoleOutSchema.model_validate(created_role)
+
+
+@role_router.get(path="/", summary="Retrieve a role.")
+async def get_by(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("perfis:ver"))],
+    id: Annotated[int | None, Query(ge=1, description="Filter by ID.")] = None,
+    name: Annotated[str | None, Query(description="Filter by name.")] = None,
+    code: Annotated[str | None, Query(description="Filter by code.")] = None,
+) -> schemas.PermissionOutSchema:
+    """
+    Retrieve a role by its attributes.
+
+    Supports matching on `ID`, `name` and `code`.
+    """
+    role = await cruds.get_role_by(db=db, id=id, name=name, code=code)
+    return schemas.PermissionOutSchema.model_validate(role)
