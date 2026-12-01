@@ -15,7 +15,7 @@ DatabaseDependency = Annotated[AsyncSession, Depends(database.get_db)]
 )
 async def create(
     db: DatabaseDependency,
-    _: Annotated[None, Depends(dependencies.has_permission("perfis:criar"))],
+    # _: Annotated[None, Depends(dependencies.has_permission("perfis:criar"))],
     data: Annotated[schemas.RoleInSchema, Body(description="Data of the role.")],
 ) -> schemas.RoleOutSchema:
     """
@@ -47,7 +47,7 @@ async def get_by(
 @role_router.get(path="/all/", summary="List roles with filters and pagination.")
 async def get_all_by(
     db: DatabaseDependency,
-    _: Annotated[None, Depends(dependencies.has_permission("perfis:ver"))],
+    # _: Annotated[None, Depends(dependencies.has_permission("perfis:ver"))],
     page: utilities.PageQueryParameter = 1,
     limit: utilities.LimitQueryParameter = 10,
     name: Annotated[str | None, Query(description="Partial filter by name.")] = None,
@@ -75,3 +75,19 @@ async def get_all_by(
         data=[schemas.RoleOutSchema.model_validate(role) for role in roles],
         meta=schemas.MetaOutSchema(page=page, item_count=item_count, limit=limit),
     )
+
+
+@role_router.patch(path="/", summary="Update an existing role.")
+async def update_by(
+    db: DatabaseDependency,
+    # _: Annotated[None, Depends(dependencies.has_permission("perfis:editar"))],
+    data: Annotated[schemas.RoleUpdateSchema, Body(description="Data of the role.")],
+    id: Annotated[int | None, Query(ge=1, description="ID of the role.")] = None,
+) -> schemas.RoleOutSchema:
+    """
+    Partially update a user identified by its attributes.
+
+    Applies the provided fields from the update schema to the role with the given attribute and returns the updated role record.
+    """
+    updated_role = await cruds.update_role_by(db=db, id=id, data=data)
+    return schemas.RoleOutSchema.model_validate(updated_role)

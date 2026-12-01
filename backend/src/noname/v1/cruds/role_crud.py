@@ -10,11 +10,9 @@ from sqlalchemy.orm import selectinload
 from noname.v1 import models, schemas
 
 
-async def create_role(
-    db: AsyncSession, data: schemas.RoleInSchema
-) -> models.PermissionModel:
+async def create_role(db: AsyncSession, data: schemas.RoleInSchema) -> models.RoleModel:
     role_data = data.model_dump()
-    new_role = models.PermissionModel(**role_data)
+    new_role = models.RoleModel(**role_data)
 
     db.add(new_role)
 
@@ -61,7 +59,7 @@ async def get_role_by(
 
     if role is None:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Perfil não encontrada."
+            status_code=status.HTTP_404_NOT_FOUND, detail="Perfil não encontrado."
         )
 
     return role
@@ -106,3 +104,40 @@ async def get_all_roles_by(
 
     permissions = (await db.execute(stmt)).scalars().all()
     return item_count, permissions
+
+
+async def update_role_by(
+    db: AsyncSession, data: schemas.RoleUpdateSchema, id: PositiveInt | None = None
+) -> models.RoleModel:
+    if id is not None:
+        stmt = select(models.RoleModel).where(models.RoleModel.id == id)
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Forneça ID."
+        )
+
+    role = (await db.execute(stmt)).scalar_one_or_none()
+
+    if role is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Perfil não encontrado."
+        )
+
+    update_data = data.model_dump(exclude_none=True)
+
+    for field, value in update_data.items():
+        setattr(role, field, value)
+
+    db.add(role)
+
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Perfil já existe."
+        )
+
+    await db.refresh(role)
+
+    return role
