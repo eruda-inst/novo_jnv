@@ -47,6 +47,12 @@ ROLES: Final[list[Role]] = [
         "name": "Administrador",
         "description": "Permite controle total ao sistema.",
     },
+    # super_administrador
+    {
+        "code": "super_administrador",
+        "name": "Super administrador",
+        "description": "Permite privilégios superiores a um administrador.",
+    },
 ]
 
 

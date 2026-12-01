@@ -55,6 +55,21 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
         "perfis:editar",
         "perfis:apagar",
     ],
+    # Super administrador
+    "super_administrador": [
+        "usuarios:criar",
+        "usuarios:ver",
+        "usuarios:editar",
+        "usuarios:apagar",
+        "permissoes:criar",
+        "permissoes:ver",
+        "permissoes:editar",
+        "permissoes:apagar",
+        "perfis:criar",
+        "perfis:ver",
+        "perfis:editar",
+        "perfis:apagar",
+    ],
 }
 
 

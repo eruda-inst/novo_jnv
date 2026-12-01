@@ -21,7 +21,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
-DEFAULT_ROLE_CODE: Final[str] = "administrador"
+DEFAULT_ROLE_CODE: Final[str] = "super_administrador"
 
 
 def upgrade() -> None:
