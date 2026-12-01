@@ -5,6 +5,7 @@ from pydantic import NonNegativeInt, PositiveInt
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from noname.v1 import models, schemas
 
@@ -124,4 +125,88 @@ async def delete_user_by(db: AsyncSession, id: PositiveInt | None = None) -> Non
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Falha ao remover usuário.",
+        )
+
+
+async def add_roles_to_user_by(
+    db: AsyncSession,
+    current_user_id: PositiveInt,
+    roles: list[PositiveInt],
+    user_id: PositiveInt | None = None,
+) -> None:
+    if user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Forneça user_id."
+        )
+
+    user_stmt = (
+        select(models.UserModel)
+        .where(models.UserModel.id == user_id)
+        .options(selectinload(models.UserModel.roles))
+    )
+    target_user = (await db.execute(user_stmt)).scalar_one_or_none()
+
+    if target_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado."
+        )
+
+    if current_user_id != user_id:
+        current_user_stmt = (
+            select(models.UserModel)
+            .where(models.UserModel.id == current_user_id)
+            .options(selectinload(models.UserModel.roles))
+        )
+        current_user = (await db.execute(current_user_stmt)).scalar_one_or_none()
+
+        current_is_super = any(
+            r.code == "super_administrador"
+            for r in (current_user.roles if current_user else [])
+        )
+        target_is_super = any(
+            r.code == "super_administrador" for r in target_user.roles
+        )
+
+        if target_is_super and not current_is_super:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Administradores não podem editar super administradores.",
+            )
+
+    unique_role_ids = list(dict.fromkeys(roles))
+    found_roles: list[models.RoleModel] = []
+
+    if unique_role_ids:
+        roles_stmt = select(models.RoleModel).where(
+            models.RoleModel.id.in_(unique_role_ids)
+        )
+        found_roles = list((await db.execute(roles_stmt)).scalars().all())
+
+        found_ids = {int(r.id) for r in found_roles}  # type: ignore
+        missing_ids = [rid for rid in unique_role_ids if rid not in found_ids]
+        if missing_ids:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Perfis não encontrados: {missing_ids}.",
+            )
+
+        inactive_codes = [str(r.code) for r in found_roles if not bool(r.is_active)]
+        if inactive_codes:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Perfis inativos não podem ser atribuídos: {inactive_codes}.",
+            )
+
+    existing_role_ids = {int(r.id) for r in target_user.roles}
+    for role in found_roles:
+        if int(role.id) not in existing_role_ids:  # type: ignore
+            target_user.roles.append(role)
+
+    try:
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Falha ao atribuir perfis ao usuário.",
         )

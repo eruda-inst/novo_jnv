@@ -12,9 +12,16 @@ from .role_crud import (
     get_role_by,
     update_role_by,
 )
-from .user_crud import create_user, delete_user_by, read_all_users_by, update_user_by
+from .user_crud import (
+    add_roles_to_user_by,
+    create_user,
+    delete_user_by,
+    read_all_users_by,
+    update_user_by,
+)
 
 __all__ = [
+    "add_roles_to_user_by",
     "create_permission",
     "create_role",
     "create_user",

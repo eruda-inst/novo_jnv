@@ -98,7 +98,7 @@ async def update_by(
 )
 async def delete_by(
     db: DatabaseDependency,
-    # _: Annotated[None, Depends(dependencies.has_permission("perfis:apagar"))],
+    _: Annotated[None, Depends(dependencies.has_permission("perfis:apagar"))],
     id: Annotated[
         int | None,
         Query(ge=1, description="ID of the role.", examples=[1]),

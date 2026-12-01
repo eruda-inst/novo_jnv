@@ -1,7 +1,10 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, Query, status
+from pydantic import PositiveInt
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from noname.v1 import models
 
 from .. import cruds, database, dependencies, schemas, utilities
 
@@ -101,3 +104,31 @@ async def delete_by(
     Removes the user with the given attribute from the database. Returns no content on success (HTTP 204).
     """
     await cruds.delete_user_by(db=db, id=id)
+
+
+@user_router.post(
+    path="/roles/",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Assign roles to a user.",
+)
+async def add_roles_by(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("usuarios:editar"))],
+    current_user: Annotated[models.UserModel, Depends(dependencies.get_current_user)],
+    roles: Annotated[
+        list[PositiveInt],
+        Body(embed=True, description="IDs of the roles.", examples=[[1, 2, 3]]),
+    ],
+    user_id: Annotated[int | None, Query(ge=1, description="ID of the user.")] = None,
+) -> None:
+    """
+    Assign one or more roles to a user identified by ID.
+
+    Adds the specified active roles to the target user without removing existing ones. Returns no content on success (HTTP 204).
+    """
+    await cruds.add_roles_to_user_by(
+        db=db,
+        current_user_id=current_user.id,  # type: ignore
+        roles=roles,
+        user_id=user_id,
+    )

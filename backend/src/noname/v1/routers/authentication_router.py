@@ -62,7 +62,7 @@ async def logout(
         db=db,
         access_token=credentials.credentials,
         refresh_token=refresh_token,
-        user_id=int(current_user.id),  # type: ignore[arg-type]
+        user_id=current_user.id,  # type: ignore
     )
 
 
