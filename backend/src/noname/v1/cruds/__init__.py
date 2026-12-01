@@ -5,10 +5,12 @@ from .permission_crud import (
     get_permission_by,
     update_permission_by,
 )
+from .role_crud import create_role
 from .user_crud import create_user, delete_user_by, read_all_users_by, update_user_by
 
 __all__ = [
     "create_permission",
+    "create_role",
     "create_user",
     "delete_permission_by",
     "delete_user_by",
