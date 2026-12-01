@@ -167,9 +167,20 @@ async def update_role_by(
     return role
 
 
-async def delete_role_by(db: AsyncSession, id: PositiveInt | None = None) -> None:
+async def delete_role_by(
+    db: AsyncSession,
+    current_user_id: PositiveInt,
+    id: PositiveInt | None = None,
+) -> None:
     if id is not None:
-        stmt = select(models.RoleModel).where(models.RoleModel.id == id)
+        stmt = (
+            select(models.RoleModel)
+            .where(models.RoleModel.id == id)
+            .options(
+                selectinload(models.RoleModel.permissions),
+                selectinload(models.RoleModel.users),
+            )
+        )
     else:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Forneça ID."
@@ -180,6 +191,15 @@ async def delete_role_by(db: AsyncSession, id: PositiveInt | None = None) -> Non
     if role is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Perfil não encontrado."
+        )
+
+    if bool(
+        role.code == "super_administrador"
+        and not await _is_super_admin(db=db, user_id=current_user_id)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Apenas super administradores podem apagar o perfil super_administrador.",
         )
 
     await db.delete(role)
