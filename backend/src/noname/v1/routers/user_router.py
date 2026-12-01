@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import cruds, database, dependencies, schemas, utilities
 
-user_router = APIRouter(prefix="/user", tags=["Users"])
+user_router = APIRouter(prefix="/users", tags=["Users"])
 
 DatabaseDependency = Annotated[AsyncSession, Depends(database.get_db)]
 
