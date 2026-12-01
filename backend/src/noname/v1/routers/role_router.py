@@ -152,3 +152,31 @@ async def add_permissions_by(
         permissions=permissions,
         role_id=role_id,
     )
+
+
+@role_router.delete(
+    path="/permissions/",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Remove permissions from a role.",
+)
+async def remove_permissions_by(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("perfis:editar"))],
+    current_user: Annotated[models.UserModel, Depends(dependencies.get_current_user)],
+    permissions: Annotated[
+        list[PositiveInt],
+        Body(embed=True, description="IDs of the permissions.", examples=[[1, 2, 3]]),
+    ],
+    role_id: Annotated[int | None, Query(ge=1, description="ID of the role.")] = None,
+) -> None:
+    """
+    Remove one or more permissions from a role identified by ID.
+
+    Unlinks the specified permissions from the target role if currently assigned. Returns no content on success (HTTP 204).
+    """
+    await cruds.remove_permissions_from_role_by(
+        db=db,
+        current_user_id=current_user.id,  # type: ignore
+        permissions=permissions,
+        role_id=role_id,
+    )

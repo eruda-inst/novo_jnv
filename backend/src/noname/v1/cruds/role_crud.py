@@ -288,3 +288,53 @@ async def add_permissions_to_role_by(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Falha ao atribuir permissões ao perfil.",
         )
+
+
+async def remove_permissions_from_role_by(
+    db: AsyncSession,
+    current_user_id: PositiveInt,
+    permissions: list[PositiveInt],
+    role_id: PositiveInt | None = None,
+) -> None:
+    if role_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Forneça role_id."
+        )
+
+    role_stmt = (
+        select(models.RoleModel)
+        .where(models.RoleModel.id == role_id)
+        .options(selectinload(models.RoleModel.permissions))
+    )
+    target_role = (await db.execute(role_stmt)).scalar_one_or_none()
+
+    if target_role is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Perfil não encontrado."
+        )
+
+    if bool(
+        target_role.code == "super_administrador"
+        and not await _is_super_admin(db=db, user_id=current_user_id)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Apenas super administradores podem editar o perfil super_administrador.",
+        )
+
+    permission_ids_to_remove = set(permissions)
+    if permission_ids_to_remove:
+        target_role.permissions = [
+            permission
+            for permission in target_role.permissions
+            if int(permission.id) not in permission_ids_to_remove  # type: ignore
+        ]
+
+    try:
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Falha ao remover permissões do perfil.",
+        )

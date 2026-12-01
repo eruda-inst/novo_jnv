@@ -11,6 +11,7 @@ from .role_crud import (
     delete_role_by,
     get_all_roles_by,
     get_role_by,
+    remove_permissions_from_role_by,
     update_role_by,
 )
 from .user_crud import (
@@ -36,6 +37,7 @@ __all__ = [
     "get_permission_by",
     "get_role_by",
     "read_all_users_by",
+    "remove_permissions_from_role_by",
     "remove_roles_from_user_by",
     "update_permission_by",
     "update_role_by",
