@@ -71,3 +71,36 @@ async def get_permission_by(
         )
 
     return permission
+
+
+async def get_all_permissions_by(
+    db: AsyncSession,
+    page: PositiveInt,
+    limit: PositiveInt,
+    name: str | None = None,
+    code: str | None = None,
+    is_active: bool | None = None,
+) -> tuple[NonNegativeInt, Sequence[models.PermissionModel]]:
+    stmt = select(models.PermissionModel)
+    count_stmt = select(func.count(models.PermissionModel.id))
+
+    if name is not None:
+        stmt = stmt.where(models.PermissionModel.name.ilike(f"%{name}%"))
+        count_stmt = count_stmt.where(models.PermissionModel.name.ilike(f"%{name}%"))
+    if code is not None:
+        stmt = stmt.where(models.PermissionModel.code.ilike(f"%{code}%"))
+        count_stmt = count_stmt.where(models.PermissionModel.code.ilike(f"%{code}%"))
+    if is_active is not None:
+        stmt = stmt.where(models.PermissionModel.is_active == is_active)
+        count_stmt = count_stmt.where(models.PermissionModel.is_active == is_active)
+
+    item_count = (await db.execute(count_stmt)).scalar()
+    item_count = item_count if item_count is not None else 0
+
+    stmt = stmt.order_by(models.PermissionModel.id.desc())
+
+    offset = (page - 1) * limit
+    stmt = stmt.offset(offset).limit(limit)
+
+    permissions = (await db.execute(stmt)).scalars().all()
+    return item_count, permissions

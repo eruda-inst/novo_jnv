@@ -55,3 +55,37 @@ async def get_by(
         role_id=role_id,
     )
     return schemas.PermissionOutSchema.model_validate(permission)
+
+
+@permission_router.get(
+    path="/all/", summary="List permissions with filters and pagination."
+)
+async def get_all_by(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("permissoes:ver"))],
+    page: utilities.PageQueryParameter = 1,
+    limit: utilities.LimitQueryParameter = 10,
+    name: Annotated[str | None, Query(description="Partial filter by name.")] = None,
+    code: Annotated[str | None, Query(description="Partial filter by code.")] = None,
+    is_active: Annotated[bool | None, Query(description="Filter by status.")] = None,
+) -> schemas.ListOutSchema[schemas.PermissionOutSchema]:
+    """
+    Retrieve a paginated list of permissions, optionally filtered.
+
+    Supports partial matching on `name` and `code`, and exact matching on `is_active`. Results are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    """
+    item_count, permissions = await cruds.get_all_permissions_by(
+        db=db,
+        page=page,
+        limit=limit,
+        name=name,
+        code=code,
+        is_active=is_active,
+    )
+    return schemas.ListOutSchema[schemas.PermissionOutSchema](
+        data=[
+            schemas.PermissionOutSchema.model_validate(permission)
+            for permission in permissions
+        ],
+        meta=schemas.MetaOutSchema(page=page, item_count=item_count, limit=limit),
+    )
