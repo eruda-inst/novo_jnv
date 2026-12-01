@@ -130,9 +130,17 @@ async def update_user_by(
     return user
 
 
-async def delete_user_by(db: AsyncSession, id: PositiveInt | None = None) -> None:
+async def delete_user_by(
+    db: AsyncSession,
+    current_user_id: PositiveInt,
+    id: PositiveInt | None = None,
+) -> None:
     if id is not None:
-        stmt = select(models.UserModel).where(models.UserModel.id == id)
+        stmt = (
+            select(models.UserModel)
+            .where(models.UserModel.id == id)
+            .options(selectinload(models.UserModel.roles))
+        )
     else:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="Forneça ID."
@@ -144,6 +152,28 @@ async def delete_user_by(db: AsyncSession, id: PositiveInt | None = None) -> Non
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado."
         )
+
+    if current_user_id != id:
+        target_is_super = any(r.code == "super_administrador" for r in user.roles)
+
+        if target_is_super:
+            current_user_stmt = (
+                select(models.UserModel)
+                .where(models.UserModel.id == current_user_id)
+                .options(selectinload(models.UserModel.roles))
+            )
+            current_user = (await db.execute(current_user_stmt)).scalar_one_or_none()
+
+            current_is_super = any(
+                r.code == "super_administrador" and bool(r.is_active)
+                for r in (current_user.roles if current_user else [])
+            )
+
+            if not current_is_super:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Administradores não podem apagar super administradores.",
+                )
 
     await db.delete(user)
 
