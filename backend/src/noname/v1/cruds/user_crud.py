@@ -210,3 +210,66 @@ async def add_roles_to_user_by(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Falha ao atribuir perfis ao usuário.",
         )
+
+
+async def remove_roles_from_user_by(
+    db: AsyncSession,
+    current_user_id: PositiveInt,
+    roles: list[PositiveInt],
+    user_id: PositiveInt | None = None,
+) -> None:
+    if user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Forneça user_id."
+        )
+
+    user_stmt = (
+        select(models.UserModel)
+        .where(models.UserModel.id == user_id)
+        .options(selectinload(models.UserModel.roles))
+    )
+    target_user = (await db.execute(user_stmt)).scalar_one_or_none()
+
+    if target_user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Usuário não encontrado."
+        )
+
+    if current_user_id != user_id:
+        current_user_stmt = (
+            select(models.UserModel)
+            .where(models.UserModel.id == current_user_id)
+            .options(selectinload(models.UserModel.roles))
+        )
+        current_user = (await db.execute(current_user_stmt)).scalar_one_or_none()
+
+        current_is_super = any(
+            r.code == "super_administrador"
+            for r in (current_user.roles if current_user else [])
+        )
+        target_is_super = any(
+            r.code == "super_administrador" for r in target_user.roles
+        )
+
+        if target_is_super and not current_is_super:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Administradores não podem editar super administradores.",
+            )
+
+    role_ids_to_remove = set(roles)
+    if role_ids_to_remove:
+        target_user.roles = [
+            role
+            for role in target_user.roles
+            if int(role.id) not in role_ids_to_remove  # type: ignore
+        ]
+
+    try:
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Falha ao remover perfis do usuário.",
+        )

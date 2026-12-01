@@ -132,3 +132,31 @@ async def add_roles_by(
         roles=roles,
         user_id=user_id,
     )
+
+
+@user_router.delete(
+    path="/roles/",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Remove roles from a user.",
+)
+async def remove_roles_by(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("usuarios:editar"))],
+    current_user: Annotated[models.UserModel, Depends(dependencies.get_current_user)],
+    roles: Annotated[
+        list[PositiveInt],
+        Body(embed=True, description="IDs of the roles.", examples=[[1, 2, 3]]),
+    ],
+    user_id: Annotated[int | None, Query(ge=1, description="ID of the user.")] = None,
+) -> None:
+    """
+    Remove one or more roles from a user identified by ID.
+
+    Unlinks the specified roles from the target user if currently assigned. Returns no content on success (HTTP 204).
+    """
+    await cruds.remove_roles_from_user_by(
+        db=db,
+        current_user_id=current_user.id,  # type: ignore
+        roles=roles,
+        user_id=user_id,
+    )

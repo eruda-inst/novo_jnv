@@ -17,6 +17,7 @@ from .user_crud import (
     create_user,
     delete_user_by,
     read_all_users_by,
+    remove_roles_from_user_by,
     update_user_by,
 )
 
@@ -33,6 +34,7 @@ __all__ = [
     "get_permission_by",
     "get_role_by",
     "read_all_users_by",
+    "remove_roles_from_user_by",
     "update_permission_by",
     "update_role_by",
     "update_user_by",
