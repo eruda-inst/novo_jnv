@@ -107,3 +107,22 @@ async def update_by(
     """
     updated_permission = await cruds.update_permission_by(db=db, id=id, data=data)
     return schemas.PermissionOutSchema.model_validate(updated_permission)
+
+
+@permission_router.delete(
+    path="/", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a permission."
+)
+async def delete_by(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("permissoes:apagar"))],
+    id: Annotated[
+        int | None,
+        Query(ge=1, description="ID of the permission.", examples=[1]),
+    ] = None,
+) -> None:
+    """
+    Delete a permission identified by its attributes.
+
+    Removes the permission with the given attribute from the database. Returns no content on success (HTTP 204).
+    """
+    await cruds.delete_permission_by(db=db, id=id)

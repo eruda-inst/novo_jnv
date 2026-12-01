@@ -143,3 +143,30 @@ async def update_permission_by(
     await db.refresh(permission)
 
     return permission
+
+
+async def delete_permission_by(db: AsyncSession, id: PositiveInt | None = None) -> None:
+    if id is not None:
+        stmt = select(models.PermissionModel).where(models.PermissionModel.id == id)
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Forneça ID."
+        )
+
+    permission = (await db.execute(stmt)).scalar_one_or_none()
+
+    if permission is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Permissão não encontrada."
+        )
+
+    await db.delete(permission)
+
+    try:
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Falha ao remover permissão.",
+        )
