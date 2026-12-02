@@ -1,5 +1,6 @@
 from .authentication_schema import CredentialsIn, TokenOutSchema
 from .meta_schema import ListOutSchema, MetaOutSchema
+from .olt_schema import OLTInSchema, OLTOutSchema, OLTUpdateSchema
 from .permission_schema import (
     PermissionInSchema,
     PermissionOutSchema,
@@ -13,6 +14,9 @@ __all__ = [
     "CredentialsIn",
     "ListOutSchema",
     "MetaOutSchema",
+    "OLTInSchema",
+    "OLTOutSchema",
+    "OLTUpdateSchema",
     "PermissionInSchema",
     "PermissionOutSchema",
     "PermissionUpdateSchema",
