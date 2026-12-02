@@ -108,7 +108,6 @@ async def update_by(
 async def delete_by(
     db: DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("perfis:apagar"))],
-    current_user: Annotated[models.UserModel, Depends(dependencies.get_current_user)],
     id: Annotated[
         int | None,
         Query(ge=1, description="ID of the role.", examples=[1]),
@@ -119,11 +118,7 @@ async def delete_by(
 
     Removes the role with the given attribute from the database. Returns no content on success (HTTP 204).
     """
-    await cruds.delete_role_by(
-        db=db,
-        current_user_id=current_user.id,  # type: ignore
-        id=id,
-    )
+    await cruds.delete_role_by(db=db, id=id)
 
 
 @role_router.post(

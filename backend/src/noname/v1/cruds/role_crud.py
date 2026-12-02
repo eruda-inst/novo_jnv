@@ -147,6 +147,18 @@ async def update_role_by(
             detail="Apenas super administradores podem editar o perfil super_administrador.",
         )
 
+    if str(role.code) == "super_administrador":
+        if "code" in update_data and update_data["code"] != "super_administrador":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="O código do perfil super_administrador não pode ser alterado.",
+            )
+        if update_data.get("is_active") is False:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="O perfil super_administrador não pode ser desativado.",
+            )
+
     for field, value in update_data.items():
         setattr(role, field, value)
 
@@ -165,11 +177,7 @@ async def update_role_by(
     return role
 
 
-async def delete_role_by(
-    db: AsyncSession,
-    current_user_id: PositiveInt,
-    id: PositiveInt | None = None,
-) -> None:
+async def delete_role_by(db: AsyncSession, id: PositiveInt | None = None) -> None:
     if id is not None:
         stmt = (
             select(models.RoleModel)
@@ -191,13 +199,10 @@ async def delete_role_by(
             status_code=status.HTTP_404_NOT_FOUND, detail="Perfil não encontrado."
         )
 
-    if bool(
-        role.code == "super_administrador"
-        and not await _is_super_admin(db=db, user_id=current_user_id)
-    ):
+    if str(role.code) == "super_administrador":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Apenas super administradores podem apagar o perfil super_administrador.",
+            detail="O perfil super_administrador não pode ser apagado.",
         )
 
     await db.delete(role)
