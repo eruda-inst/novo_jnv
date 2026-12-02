@@ -1,9 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, status
+from fastapi import APIRouter, Body, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from noname.v1 import cruds, database, dependencies, schemas
+from noname.v1 import cruds, database, dependencies, schemas, utilities
 
 olt_router = APIRouter(prefix="/olts", tags=["OLTs"])
 
@@ -26,3 +26,58 @@ async def create(
     """
     created_olt = await cruds.create_olt(db=db, data=data)
     return schemas.OLTOutSchema.model_validate(created_olt)
+
+
+@olt_router.get(path="/", summary="List OLTs with filters and pagination.")
+async def get_all_by(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("olts:ver"))],
+    page: utilities.PageQueryParameter = 1,
+    limit: utilities.LimitQueryParameter = 10,
+    ip_address: Annotated[
+        str | None, Query(description="Partial filter by IP address.")
+    ] = None,
+    protocol: Annotated[
+        str | None, Query(description="Partial filter by protocol.")
+    ] = None,
+    port: Annotated[
+        int | None, Query(ge=1, description="Partial filter by port.")
+    ] = None,
+    vendor: Annotated[
+        str | None, Query(description="Partial filter by vendor.")
+    ] = None,
+    model: Annotated[str | None, Query(description="Partial filter by model.")] = None,
+    name: Annotated[str | None, Query(description="Partial filter by name.")] = None,
+    mac_address: Annotated[
+        str | None, Query(description="Partial filter by MAC address.")
+    ] = None,
+    pop_id: Annotated[
+        int | None, Query(ge=1, description="Exact filter by POP ID.")
+    ] = None,
+    is_active: Annotated[
+        bool | None, Query(description="Filter by active status.")
+    ] = None,
+) -> schemas.ListOutSchema[schemas.OLTOutSchema]:
+    """
+    Retrieve a paginated list of OLTs, optionally filtered.
+
+    Supports partial matching on `ip_address`, `protocol`, `port`, `vendor`, `model`, `name`, and `mac_address`, and exact matching on `pop_id` and `is_active`. Results are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    """
+    item_count, olts = await cruds.get_all_olts_by(
+        db=db,
+        page=page,
+        limit=limit,
+        ip_address=ip_address,
+        protocol=protocol,
+        port=port,
+        vendor=vendor,
+        model=model,
+        name=name,
+        mac_address=mac_address,
+        pop_id=pop_id,
+        is_active=is_active,
+    )
+    return schemas.ListOutSchema[schemas.OLTOutSchema](
+        data=[schemas.OLTOutSchema.model_validate(olt) for olt in olts],
+        meta=schemas.MetaOutSchema(page=page, item_count=item_count, limit=limit),
+    )

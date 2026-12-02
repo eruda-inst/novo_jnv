@@ -114,10 +114,6 @@ class OLTOutSchema(BaseModel):
         description="Username for authenticating to the OLT management interface.",
         examples=["admin"],
     )
-    password: str = Field(
-        description="Password for authenticating to the OLT management interface.",
-        examples=["admin123"],
-    )
     vendor: str = Field(
         description="Manufacturer or vendor of the OLT hardware.", examples=["XYZ"]
     )
