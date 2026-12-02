@@ -41,6 +41,12 @@ ROLES: Final[list[Role]] = [
         "name": "Administrador de perfis",
         "description": "Permite criar, ver, editar e apagar perfis.",
     },
+    # olts_administrador
+    {
+        "code": "olts_administrador",
+        "name": "Administrador de OLTs",
+        "description": "Permite criar, ver, editar e apagar OLTs.",
+    },
     # administrador
     {
         "code": "administrador",

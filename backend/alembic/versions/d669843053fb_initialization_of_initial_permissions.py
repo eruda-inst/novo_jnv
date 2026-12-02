@@ -82,6 +82,23 @@ PERMISSIONS: Final[list[Permission]] = [
         "code": "perfis:apagar",
         "description": "Permite apagar perfis.",
     },
+    # OLTs
+    {
+        "name": "Criar OLTs",
+        "code": "olts:criar",
+        "description": "Permite criar OLTs.",
+    },
+    {"name": "Ver OLTs", "code": "olts:ver", "description": "Permite ver OLTs."},
+    {
+        "name": "Editar OLTs",
+        "code": "olts:editar",
+        "description": "Permite editar OLTs.",
+    },
+    {
+        "name": "Apagar OLTs",
+        "code": "olts:apagar",
+        "description": "Permite apagar OLTs.",
+    },
 ]
 
 

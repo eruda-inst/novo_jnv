@@ -152,6 +152,40 @@ def upgrade() -> None:
         sa.Column("role_id", sa.Integer, sa.ForeignKey("roles.id"), primary_key=True),
         if_not_exists=True,
     )
+    # OLTs
+    op.create_table(
+        "olts",
+        sa.Column("id", type_=sa.Integer, primary_key=True),
+        sa.Column("ip_address", type_=sa.String, nullable=False, unique=True),
+        sa.Column(
+            "protocol", type_=sa.String, default="telnet", nullable=False, index=True
+        ),
+        sa.Column("port", type_=sa.Integer, default="23", nullable=False, index=True),
+        sa.Column("username", type_=sa.String, nullable=False),
+        sa.Column("password", type_=sa.String, nullable=False),
+        sa.Column("vendor", type_=sa.String, nullable=False, index=True),
+        sa.Column("model", type_=sa.String, index=True),
+        sa.Column("name", type_=sa.String),
+        sa.Column("mac_address", type_=sa.String, unique=True),
+        sa.Column("pop_id", type_=sa.Integer, unique=True),
+        sa.Column(
+            "is_active",
+            type_=sa.Boolean,
+            server_default=sa.text("true"),
+            index=True,
+            nullable=False,
+        ),
+        sa.Column(
+            "created_at",
+            type_=sa.TIMESTAMP(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at", type_=sa.TIMESTAMP(timezone=True), onupdate=sa.func.now()
+        ),
+        if_not_exists=True,
+    )
 
 
 def downgrade() -> None:
@@ -162,3 +196,4 @@ def downgrade() -> None:
     op.execute("DROP TABLE IF EXISTS roles_permissions;")
     op.execute("DROP TABLE IF EXISTS roles;")
     op.execute("DROP TABLE IF EXISTS permissions;")
+    op.execute("DROP TABLE IF EXISTS olts;")

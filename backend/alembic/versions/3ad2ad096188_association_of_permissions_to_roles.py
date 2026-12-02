@@ -40,6 +40,13 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
         "perfis:editar",
         "perfis:apagar",
     ],
+    # OLTS
+    "olts_administrador": [
+        "olts:criar",
+        "olts:ver",
+        "olts:editar",
+        "olts:apagar",
+    ],
     # Administrator
     "administrador": [
         "usuarios:criar",
@@ -54,6 +61,10 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
         "perfis:ver",
         "perfis:editar",
         "perfis:apagar",
+        "olts:criar",
+        "olts:ver",
+        "olts:editar",
+        "olts:apagar",
     ],
     # Super administrador
     "super_administrador": [
@@ -69,6 +80,10 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
         "perfis:ver",
         "perfis:editar",
         "perfis:apagar",
+        "olts:criar",
+        "olts:ver",
+        "olts:editar",
+        "olts:apagar",
     ],
 }
 
