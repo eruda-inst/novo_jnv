@@ -196,15 +196,6 @@ async def delete_user_by(
         )
 
 
-async def _is_super_admin(db: AsyncSession, user_id: PositiveInt) -> bool:
-    stmt = select(models.RoleModel.id).where(
-        models.RoleModel.code == "super_administrador",
-        models.RoleModel.is_active.is_(True),
-        models.RoleModel.users.any(models.UserModel.id == user_id),
-    )
-    return (await db.execute(stmt)).scalar_one_or_none() is not None
-
-
 async def add_roles_to_user_by(
     db: AsyncSession,
     current_user_id: PositiveInt,
