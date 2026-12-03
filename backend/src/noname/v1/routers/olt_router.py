@@ -81,3 +81,19 @@ async def get_all_by(
         data=[schemas.OLTOutSchema.model_validate(olt) for olt in olts],
         meta=schemas.MetaOutSchema(page=page, item_count=item_count, limit=limit),
     )
+
+
+@olt_router.patch(path="/", summary="Update an existing OLT.")
+async def update_by(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("olts:editar"))],
+    data: Annotated[schemas.OLTUpdateSchema, Body(description="Data of the OLT.")],
+    id: Annotated[int | None, Query(ge=1, description="ID of the OLT.")] = None,
+) -> schemas.OLTOutSchema:
+    """
+    Partially update an OLT identified by its attributes.
+
+    Applies the provided fields from the update schema to the olt with the given attribute and returns the updated olt record.
+    """
+    updated_olt = await cruds.update_olt_by(db=db, id=id, data=data)
+    return schemas.OLTOutSchema.model_validate(updated_olt)

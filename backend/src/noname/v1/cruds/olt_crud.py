@@ -87,12 +87,47 @@ async def get_all_olts_by(
     offset = (page - 1) * limit
     stmt = stmt.offset(offset).limit(limit)
 
-    permissions = (await db.execute(stmt)).scalars().all()
-    return item_count, permissions
+    olts = (await db.execute(stmt)).scalars().all()
+    return item_count, olts
 
 
-async def update_olt_by():
-    pass
+async def update_olt_by(
+    db: AsyncSession,
+    data: schemas.OLTUpdateSchema,
+    id: PositiveInt | None = None,
+) -> models.OLTModel:
+    if id is not None:
+        stmt = select(models.OLTModel).where(models.OLTModel.id == id)
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Forneça ID."
+        )
+
+    olt = (await db.execute(stmt)).scalar_one_or_none()
+
+    if olt is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="OLT não encontrada."
+        )
+
+    update_data = data.model_dump(exclude_none=True)
+
+    for field, value in update_data.items():
+        setattr(olt, field, value)
+
+    db.add(olt)
+
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="OLT já existe."
+        )
+
+    await db.refresh(olt)
+
+    return olt
 
 
 async def delete_olt_by():
