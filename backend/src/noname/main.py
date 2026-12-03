@@ -39,7 +39,9 @@ async def lifespan(app: FastAPI):
         replace_existing=True,
     )
     scheduler.start()
+
     yield
+
     scheduler.shutdown()
 
 

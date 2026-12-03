@@ -1,5 +1,4 @@
 import datetime as dt
-from enum import IntEnum, StrEnum
 from typing import Self
 from zoneinfo import ZoneInfo
 
@@ -12,17 +11,7 @@ from pydantic import (
     model_validator,
 )
 
-from noname.v1 import config
-
-
-class _Protocol(StrEnum):
-    SSH = "ssh"
-    TELNET = "telnet"
-
-
-class _Port(IntEnum):
-    SSH = 22
-    TELNET = 23
+from noname.v1 import config, utilities
 
 
 class OLTInSchema(BaseModel):
@@ -30,15 +19,15 @@ class OLTInSchema(BaseModel):
         description="IP address used to connect to and manage the OLT.",
         examples=["127.0.0.1"],
     )
-    protocol: _Protocol | None = Field(
-        default=_Protocol.TELNET,
+    protocol: utilities.Protocol | None = Field(
+        default=utilities.Protocol.TELNET,
         description="Remote access protocol used to communicate with the OLT.",
-        examples=[_Protocol.TELNET],
+        examples=[utilities.Protocol.TELNET],
     )
     port: PositiveInt | None = Field(
         default=None,
         description="TCP port number for the remote management connection.",
-        examples=[_Port.TELNET],
+        examples=[utilities.Port.TELNET],
     )
     username: str = Field(
         description="Username for authenticating to the OLT management interface.",
@@ -83,11 +72,11 @@ class OLTInSchema(BaseModel):
         if self.port is not None:
             return self
 
-        effective_protocol = self.protocol or _Protocol.TELNET
-        if effective_protocol == _Protocol.TELNET:
-            self.port = _Port.TELNET
-        elif effective_protocol == _Protocol.SSH:
-            self.port = _Port.SSH
+        effective_protocol = self.protocol or utilities.Protocol.TELNET
+        if effective_protocol == utilities.Protocol.TELNET:
+            self.port = utilities.Port.TELNET
+        elif effective_protocol == utilities.Protocol.SSH:
+            self.port = utilities.Port.SSH
 
         return self
 
@@ -100,15 +89,15 @@ class OLTOutSchema(BaseModel):
         description="IP address used to connect to and manage the OLT.",
         examples=["127.0.0.1"],
     )
-    protocol: _Protocol | None = Field(
-        default=_Protocol.TELNET,
+    protocol: utilities.Protocol | None = Field(
+        default=utilities.Protocol.TELNET,
         description="Remote access protocol used to communicate with the OLT.",
-        examples=[_Protocol.TELNET],
+        examples=[utilities.Protocol.TELNET],
     )
-    port: _Port | None = Field(
-        default=_Port.TELNET,
+    port: utilities.Port | None = Field(
+        default=utilities.Port.TELNET,
         description="TCP port number for the remote management connection.",
-        examples=[_Port.TELNET],
+        examples=[utilities.Port.TELNET],
     )
     username: str = Field(
         description="Username for authenticating to the OLT management interface.",
@@ -166,15 +155,15 @@ class OLTUpdateSchema(BaseModel):
         description="IP address used to connect to and manage the OLT.",
         examples=["127.0.0.1"],
     )
-    protocol: _Protocol | None = Field(
+    protocol: utilities.Protocol | None = Field(
         default=None,
         description="Remote access protocol used to communicate with the OLT.",
-        examples=[_Protocol.TELNET],
+        examples=[utilities.Protocol.TELNET],
     )
     port: PositiveInt | None = Field(
         default=None,
         description="TCP port number for the remote management connection.",
-        examples=[_Port.TELNET],
+        examples=[utilities.Port.TELNET],
     )
     username: str | None = Field(
         default=None,
