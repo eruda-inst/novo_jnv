@@ -3,7 +3,7 @@ from collections.abc import Sequence
 from fastapi import HTTPException, status
 from pydantic import NonNegativeInt, PositiveInt
 from sqlalchemy import String, cast, func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from noname.v1 import models, schemas
@@ -130,5 +130,28 @@ async def update_olt_by(
     return olt
 
 
-async def delete_olt_by():
-    pass
+async def delete_olt_by(db: AsyncSession, id: PositiveInt | None = None) -> None:
+    if id is not None:
+        stmt = select(models.OLTModel).where(models.OLTModel.id == id)
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Forneça ID."
+        )
+
+    olt = (await db.execute(stmt)).scalar_one_or_none()
+
+    if olt is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="OLT não encontrada."
+        )
+
+    await db.delete(olt)
+
+    try:
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Falha ao remover OLT.",
+        )

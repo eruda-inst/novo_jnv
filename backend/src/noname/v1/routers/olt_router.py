@@ -97,3 +97,21 @@ async def update_by(
     """
     updated_olt = await cruds.update_olt_by(db=db, id=id, data=data)
     return schemas.OLTOutSchema.model_validate(updated_olt)
+
+
+@olt_router.delete(
+    path="/", status_code=status.HTTP_204_NO_CONTENT, summary="Delete an OLT."
+)
+async def delete_by(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("olts:apagar"))],
+    id: Annotated[
+        int | None, Query(ge=1, description="ID of the OLT.", examples=[1])
+    ] = None,
+) -> None:
+    """
+    Delete an OLT identified by its attributes.
+
+    Removes the OLT with the given attribute from the database. Returns no content on success (HTTP 204).
+    """
+    await cruds.delete_olt_by(db=db, id=id)
