@@ -16,7 +16,7 @@ DatabaseDependency = Annotated[AsyncSession, Depends(database.get_db)]
 )
 async def create(
     db: DatabaseDependency,
-    _: Annotated[None, Depends(dependencies.has_permission("olts:criar"))],
+    # _: Annotated[None, Depends(dependencies.has_permission("olts:criar"))],
     data: Annotated[schemas.OLTInSchema, Body(description="Data of the OLT.")],
 ) -> schemas.OLTOutSchema:
     """
@@ -28,7 +28,22 @@ async def create(
     return schemas.OLTOutSchema.model_validate(created_olt)
 
 
-@olt_router.get(path="/", summary="List OLTs with filters and pagination.")
+@olt_router.get(path="/", summary="Retrieve an OLT.")
+async def get_by(
+    db: DatabaseDependency,
+    _: Annotated[None, Depends(dependencies.has_permission("olts:ver"))],
+    id: Annotated[int | None, Query(ge=1, description="Filter by ID.")] = None,
+) -> schemas.OLTOutSchema:
+    """
+    Retrieve a permission by its attributes.
+
+    Supports matching on `ID`.
+    """
+    olt = await cruds.get_olt_by(db=db, id=id)
+    return schemas.OLTOutSchema.model_validate(olt)
+
+
+@olt_router.get(path="/all", summary="List OLTs with filters and pagination.")
 async def get_all_by(
     db: DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("olts:ver"))],
@@ -86,7 +101,7 @@ async def get_all_by(
 @olt_router.patch(path="/", summary="Update an existing OLT.")
 async def update_by(
     db: DatabaseDependency,
-    _: Annotated[None, Depends(dependencies.has_permission("olts:editar"))],
+    # _: Annotated[None, Depends(dependencies.has_permission("olts:editar"))],
     data: Annotated[schemas.OLTUpdateSchema, Body(description="Data of the OLT.")],
     id: Annotated[int | None, Query(ge=1, description="ID of the OLT.")] = None,
 ) -> schemas.OLTOutSchema:

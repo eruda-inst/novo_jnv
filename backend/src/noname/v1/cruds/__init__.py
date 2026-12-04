@@ -1,4 +1,10 @@
-from .olt_crud import create_olt, delete_olt_by, get_all_olts_by, update_olt_by
+from .olt_crud import (
+    create_olt,
+    delete_olt_by,
+    get_all_olts_by,
+    get_olt_by,
+    update_olt_by,
+)
 from .permission_crud import (
     create_permission,
     delete_permission_by,
@@ -38,6 +44,7 @@ __all__ = [
     "get_all_olts_by",
     "get_all_permissions_by",
     "get_all_roles_by",
+    "get_olt_by",
     "get_permission_by",
     "get_role_by",
     "read_all_users_by",

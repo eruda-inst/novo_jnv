@@ -28,6 +28,27 @@ async def create_olt(db: AsyncSession, data: schemas.OLTInSchema) -> models.OLTM
     return new_olt
 
 
+async def get_olt_by(
+    db: AsyncSession, id: PositiveInt | None = None
+) -> models.OLTModel:
+    if id is not None:
+        stmt = select(models.OLTModel).where(models.OLTModel.id == id)
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Forneça ID.",
+        )
+
+    olt = (await db.execute(stmt)).scalar_one_or_none()
+
+    if olt is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="OLT não encontrada."
+        )
+
+    return olt
+
+
 async def get_all_olts_by(
     db: AsyncSession,
     page: PositiveInt,
