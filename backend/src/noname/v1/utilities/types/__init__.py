@@ -1,3 +1,3 @@
-from .protocols import Port, Protocol
+from .olt_type import Port, Protocol, Vendor
 
-__all__ = ["Port", "Protocol"]
+__all__ = ["Port", "Protocol", "Vendor"]
