@@ -47,6 +47,24 @@ ROLES: Final[list[Role]] = [
         "name": "Administrador de OLTs",
         "description": "Permite criar, ver, editar e apagar OLTs.",
     },
+    # datacom_administrador
+    {
+        "code": "datacom_administrador",
+        "name": "Administrador de OLTs Datacom",
+        "description": "Permite executar comandos de criação, deleção, edição e visualização em OLTs Datacom.",
+    },
+    # fiberhome_administrador
+    {
+        "code": "fiberhome_administrador",
+        "name": "Administrador de OLTs FiberHome",
+        "description": "Permite executar comandos de criação, deleção, edição e visualização em OLTs FiberHome.",
+    },
+    # vsol_administrador
+    {
+        "code": "vsol_administrador",
+        "name": "Administrador de OLTs V-SOL",
+        "description": "Permite executar comandos de criação, deleção, edição e visualização em OLTs V-SOL.",
+    },
     # administrador
     {
         "code": "administrador",

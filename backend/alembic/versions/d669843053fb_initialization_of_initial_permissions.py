@@ -99,6 +99,69 @@ PERMISSIONS: Final[list[Permission]] = [
         "code": "olts:apagar",
         "description": "Permite apagar OLTs.",
     },
+    # Datacom
+    {
+        "name": "Criar OLTs Datacom",
+        "code": "datacom:criar",
+        "description": "Permite executar comandos de criação em OLTs Datacom.",
+    },
+    {
+        "name": "Ver OLTs Datacom",
+        "code": "datacom:ver",
+        "description": "Permite executar comandos de visualização em OLTs Datacom.",
+    },
+    {
+        "name": "Editar OLTs Datacom",
+        "code": "datacom:editar",
+        "description": "Permite executar comandos de edição em OLTs Datacom.",
+    },
+    {
+        "name": "Apagar OLTs Datacom",
+        "code": "datacom:apagar",
+        "description": "Permite executar comandos de deleção em OLTs Datacom.",
+    },
+    # FiberHome
+    {
+        "name": "Criar OLTs FiberHome",
+        "code": "fiberhome:criar",
+        "description": "Permite executar comandos de criação em OLTs FiberHome.",
+    },
+    {
+        "name": "Ver OLTs FiberHome",
+        "code": "fiberhome:ver",
+        "description": "Permite executar comandos de visualização em OLTs FiberHome.",
+    },
+    {
+        "name": "Editar OLTs FiberHome",
+        "code": "fiberhome:editar",
+        "description": "Permite executar comandos de edição em OLTs FiberHome.",
+    },
+    {
+        "name": "Apagar OLTs FiberHome",
+        "code": "fiberhome:apagar",
+        "description": "Permite executar comandos de deleção em OLTs FiberHome.",
+    },
+    # V-SOL
+    {
+        "name": "Criar OLTs V-SOL",
+        "code": "vsol:criar",
+        "description": "Permite executar comandos de criação em OLTs V-SOL.",
+    },
+    {
+        "name": "Ver OLTs V-SOL",
+        "code": "vsol:ver",
+        "description": "Permite executar comandos de visualização em OLTs V-SOL.",
+    },
+    {
+        "name": "Editar OLTs V-SOL",
+        "code": "vsol:editar",
+        "description": "Permite executar comandos de edição em OLTs V-SOL.",
+    },
+    {
+        "name": "Apagar OLTs V-SOL",
+        "code": "vsol:apagar",
+        "description": "Permite executar comandos de deleção em OLTs V-SOL.",
+    },
 ]
 
 

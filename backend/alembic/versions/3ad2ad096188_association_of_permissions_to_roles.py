@@ -47,43 +47,102 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
         "olts:editar",
         "olts:apagar",
     ],
+    # Datacom
+    "datacom_administrador": [
+        "datacom:criar",
+        "datacom:ver",
+        "datacom:editar",
+        "datacom:apagar",
+    ],
+    # FiberHome
+    "fiberhome_administrador": [
+        "fiberhome:criar",
+        "fiberhome:ver",
+        "fiberhome:editar",
+        "fiberhome:apagar",
+    ],
+    # V-SOL
+    "vsol_administrador": [
+        "vsol:criar",
+        "vsol:ver",
+        "vsol:editar",
+        "vsol:apagar",
+    ],
     # Administrator
     "administrador": [
+        # Users
         "usuarios:criar",
         "usuarios:ver",
         "usuarios:editar",
         "usuarios:apagar",
+        # Permissions
         "permissoes:criar",
         "permissoes:ver",
         "permissoes:editar",
         "permissoes:apagar",
+        # Roles
         "perfis:criar",
         "perfis:ver",
         "perfis:editar",
         "perfis:apagar",
+        # OLTs
         "olts:criar",
         "olts:ver",
         "olts:editar",
         "olts:apagar",
+        # Datacom
+        "datacom:criar",
+        "datacom:ver",
+        "datacom:editar",
+        "datacom:apagar",
+        # FiberHome
+        "fiberhome:criar",
+        "fiberhome:ver",
+        "fiberhome:editar",
+        "fiberhome:apagar",
+        # V-SOL
+        "vsol:criar",
+        "vsol:ver",
+        "vsol:editar",
+        "vsol:apagar",
     ],
     # Super administrador
     "super_administrador": [
+        # Users
         "usuarios:criar",
         "usuarios:ver",
         "usuarios:editar",
         "usuarios:apagar",
+        # Permissions
         "permissoes:criar",
         "permissoes:ver",
         "permissoes:editar",
         "permissoes:apagar",
+        # Roles
         "perfis:criar",
         "perfis:ver",
         "perfis:editar",
         "perfis:apagar",
+        # OLTs
         "olts:criar",
         "olts:ver",
         "olts:editar",
         "olts:apagar",
+        # Datacom
+        "datacom:criar",
+        "datacom:ver",
+        "datacom:editar",
+        "datacom:apagar",
+        # FiberHome
+        "fiberhome:criar",
+        "fiberhome:ver",
+        "fiberhome:editar",
+        "fiberhome:apagar",
+        # V-SOL
+        "vsol:criar",
+        "vsol:ver",
+        "vsol:editar",
+        "vsol:apagar",
     ],
 }
 
