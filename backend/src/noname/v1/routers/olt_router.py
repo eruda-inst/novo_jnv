@@ -16,7 +16,7 @@ DatabaseDependency = Annotated[AsyncSession, Depends(database.get_db)]
 )
 async def create(
     db: DatabaseDependency,
-    # _: Annotated[None, Depends(dependencies.has_permission("olts:criar"))],
+    _: Annotated[None, Depends(dependencies.has_permission("olts:criar"))],
     data: Annotated[schemas.OLTInSchema, Body(description="Data of the OLT.")],
 ) -> schemas.OLTOutSchema:
     """
@@ -101,7 +101,7 @@ async def get_all_by(
 @olt_router.patch(path="/", summary="Update an existing OLT.")
 async def update_by(
     db: DatabaseDependency,
-    # _: Annotated[None, Depends(dependencies.has_permission("olts:editar"))],
+    _: Annotated[None, Depends(dependencies.has_permission("olts:editar"))],
     data: Annotated[schemas.OLTUpdateSchema, Body(description="Data of the OLT.")],
     id: Annotated[int | None, Query(ge=1, description="ID of the OLT.")] = None,
 ) -> schemas.OLTOutSchema:

@@ -5,10 +5,12 @@ from .authentication_service import (
     logout,
     refresh,
 )
+from .datacom_service import get_alarms
 
 __all__ = [
     "delete_expired_access_tokens",
     "delete_expired_refresh_tokens",
+    "get_alarms",
     "login",
     "logout",
     "refresh",
