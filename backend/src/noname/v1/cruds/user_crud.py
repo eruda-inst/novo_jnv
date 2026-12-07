@@ -52,7 +52,7 @@ async def get_all_users_by(
     page: PositiveInt,
     limit: PositiveInt,
     sort_by: utilities.SortUsersBy = "id",
-    sort_order: utilities.SortOrder = "desc",
+    sort_order: utilities.SortOrderQueryParameter = "desc",
     full_name: str | None = None,
     email: str | None = None,
     is_active: bool | None = None,

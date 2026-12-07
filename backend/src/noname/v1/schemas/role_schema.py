@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_serializer
 
-from .. import config
+from noname.v1 import config
 
 
 class RoleInSchema(BaseModel):

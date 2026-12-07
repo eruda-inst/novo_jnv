@@ -1,20 +1,17 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from noname.v1 import database, dependencies, schemas, services, utilities
+from noname.v1 import dependencies, schemas, services, utilities
 
 command_router = APIRouter(prefix="/datacom", tags=["Datacom"])
-
-DatabaseDependency = Annotated[AsyncSession, Depends(database.get_db)]
 
 
 @command_router.get(
     path="/alarms", summary="List alarms from a Datacom OLT with pagination."
 )
 async def get_alarms(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("datacom:ver"))],
     olt_id: Annotated[int, Query(ge=1, description="ID of the OLT.")],
     pon: Annotated[int, Query(ge=1, description="PON number.")],

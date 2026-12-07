@@ -3,7 +3,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from .. import config
+from noname.v1 import config
 
 engine = create_async_engine(
     url=config.settings.database_url_async,

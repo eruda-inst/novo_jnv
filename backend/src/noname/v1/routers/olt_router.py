@@ -1,21 +1,17 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from noname.v1 import cruds, database, dependencies, schemas, utilities
+from noname.v1 import cruds, dependencies, schemas, utilities
 
 olt_router = APIRouter(prefix="/olts", tags=["OLTs"])
-
-
-DatabaseDependency = Annotated[AsyncSession, Depends(database.get_db)]
 
 
 @olt_router.post(
     path="/", status_code=status.HTTP_201_CREATED, summary="Create a new OLT."
 )
 async def create(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("olts:criar"))],
     data: Annotated[schemas.OLTInSchema, Body(description="Data of the OLT.")],
 ) -> schemas.OLTOutSchema:
@@ -30,7 +26,7 @@ async def create(
 
 @olt_router.get(path="/", summary="Retrieve an OLT.")
 async def get_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("olts:ver"))],
     id: Annotated[int | None, Query(ge=1, description="Filter by ID.")] = None,
 ) -> schemas.OLTOutSchema:
@@ -45,7 +41,7 @@ async def get_by(
 
 @olt_router.get(path="/all", summary="List OLTs with filters and pagination.")
 async def get_all_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("olts:ver"))],
     page: utilities.PageQueryParameter = 1,
     limit: utilities.LimitQueryParameter = 10,
@@ -100,7 +96,7 @@ async def get_all_by(
 
 @olt_router.patch(path="/", summary="Update an existing OLT.")
 async def update_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("olts:editar"))],
     data: Annotated[schemas.OLTUpdateSchema, Body(description="Data of the OLT.")],
     id: Annotated[int | None, Query(ge=1, description="ID of the OLT.")] = None,
@@ -118,7 +114,7 @@ async def update_by(
     path="/", status_code=status.HTTP_204_NO_CONTENT, summary="Delete an OLT."
 )
 async def delete_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("olts:apagar"))],
     id: Annotated[
         int | None, Query(ge=1, description="ID of the OLT.", examples=[1])

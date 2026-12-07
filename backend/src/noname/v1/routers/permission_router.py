@@ -1,20 +1,17 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import cruds, database, dependencies, schemas, utilities
+from noname.v1 import cruds, dependencies, schemas, utilities
 
 permission_router = APIRouter(prefix="/permissions", tags=["Permissions"])
-
-DatabaseDependency = Annotated[AsyncSession, Depends(database.get_db)]
 
 
 @permission_router.post(
     path="/", status_code=status.HTTP_201_CREATED, summary="Create a new permission."
 )
 async def create(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("permissoes:criar"))],
     data: Annotated[
         schemas.PermissionInSchema, Body(description="Data of the permission.")
@@ -31,7 +28,7 @@ async def create(
 
 @permission_router.get(path="/", summary="Retrieve a permission.")
 async def get_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("permissoes:ver"))],
     id: Annotated[int | None, Query(ge=1, description="Filter by ID.")] = None,
     name: Annotated[str | None, Query(description="Filter by name.")] = None,
@@ -50,7 +47,7 @@ async def get_by(
     path="/all/", summary="List permissions with filters and pagination."
 )
 async def get_all_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("permissoes:ver"))],
     page: utilities.PageQueryParameter = 1,
     limit: utilities.LimitQueryParameter = 10,
@@ -86,7 +83,7 @@ async def get_all_by(
 
 @permission_router.patch(path="/", summary="Update an existing permission.")
 async def update_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("permissoes:editar"))],
     data: Annotated[
         schemas.PermissionUpdateSchema, Body(description="Data of the permission.")
@@ -106,7 +103,7 @@ async def update_by(
     path="/", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a permission."
 )
 async def delete_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("permissoes:apagar"))],
     id: Annotated[
         int | None,

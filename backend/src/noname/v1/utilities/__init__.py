@@ -1,3 +1,4 @@
+from .common_dependencies import DatabaseDependency
 from .common_router_parameters import (
     LimitQueryParameter,
     PageQueryParameter,
@@ -7,6 +8,7 @@ from .common_router_parameters import (
 from .types import Port, Protocol, SortUsersBy, Vendor
 
 __all__ = [
+    "DatabaseDependency",
     "LimitQueryParameter",
     "PageQueryParameter",
     "Port",

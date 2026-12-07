@@ -2,13 +2,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, status
 from fastapi.security import HTTPAuthorizationCredentials
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from noname.v1 import database, dependencies, models, schemas, services
+from noname.v1 import dependencies, models, schemas, services, utilities
 
 authentication_router = APIRouter(prefix="/authentication", tags=["Authentication"])
 
-DatabaseDependency = Annotated[AsyncSession, Depends(database.get_db)]
 CurrentUserDependency = Annotated[
     models.UserModel, Depends(dependencies.get_current_user)
 ]
@@ -34,7 +32,7 @@ async def me(current_user: CurrentUserDependency) -> schemas.UserOutSchema:
     path="/login", summary="Authenticate user and issue tokens."
 )
 async def login(
-    db: DatabaseDependency, credentials: schemas.CredentialsIn
+    db: utilities.DatabaseDependency, credentials: schemas.CredentialsIn
 ) -> schemas.TokenOutSchema:
     """
     Validate user credentials and return a new pair of JWT access and refresh tokens.
@@ -48,7 +46,7 @@ async def login(
     summary="Revoke tokens and end session.",
 )
 async def logout(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     current_user: CurrentUserDependency,
     credentials: Annotated[
         HTTPAuthorizationCredentials, Depends(dependencies.security)
@@ -70,7 +68,7 @@ async def logout(
     path="/refresh", summary="Refresh access and refresh tokens."
 )
 async def refresh(
-    db: DatabaseDependency, refresh_token: RefreshToken
+    db: utilities.DatabaseDependency, refresh_token: RefreshToken
 ) -> schemas.TokenOutSchema:
     """
     Validate an active refresh token, rotate it, and return a new pair of JWT access and refresh tokens.

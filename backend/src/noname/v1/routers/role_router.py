@@ -2,22 +2,17 @@ from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, Query, status
 from pydantic import PositiveInt
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from noname.v1 import models
-
-from .. import cruds, database, dependencies, schemas, utilities
+from noname.v1 import cruds, dependencies, models, schemas, utilities
 
 role_router = APIRouter(prefix="/roles", tags=["Roles"])
-
-DatabaseDependency = Annotated[AsyncSession, Depends(database.get_db)]
 
 
 @role_router.post(
     path="/", status_code=status.HTTP_201_CREATED, summary="Create a new role."
 )
 async def create(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("perfis:criar"))],
     data: Annotated[schemas.RoleInSchema, Body(description="Data of the role.")],
 ) -> schemas.RoleOutSchema:
@@ -32,7 +27,7 @@ async def create(
 
 @role_router.get(path="/", summary="Retrieve a role.")
 async def get_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("perfis:ver"))],
     id: Annotated[int | None, Query(ge=1, description="Filter by ID.")] = None,
     name: Annotated[str | None, Query(description="Filter by name.")] = None,
@@ -49,7 +44,7 @@ async def get_by(
 
 @role_router.get(path="/all/", summary="List roles with filters and pagination.")
 async def get_all_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("perfis:ver"))],
     page: utilities.PageQueryParameter = 1,
     limit: utilities.LimitQueryParameter = 10,
@@ -82,7 +77,7 @@ async def get_all_by(
 
 @role_router.patch(path="/", summary="Update an existing role.")
 async def update_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("perfis:editar"))],
     current_user: Annotated[models.UserModel, Depends(dependencies.get_current_user)],
     data: Annotated[schemas.RoleUpdateSchema, Body(description="Data of the role.")],
@@ -106,7 +101,7 @@ async def update_by(
     path="/", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a role."
 )
 async def delete_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("perfis:apagar"))],
     id: Annotated[
         int | None,
@@ -127,7 +122,7 @@ async def delete_by(
     summary="Assign permissions to a role.",
 )
 async def add_permissions_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("perfis:editar"))],
     current_user: Annotated[models.UserModel, Depends(dependencies.get_current_user)],
     permissions: Annotated[
@@ -155,7 +150,7 @@ async def add_permissions_by(
     summary="Remove permissions from a role.",
 )
 async def remove_permissions_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("perfis:editar"))],
     current_user: Annotated[models.UserModel, Depends(dependencies.get_current_user)],
     permissions: Annotated[

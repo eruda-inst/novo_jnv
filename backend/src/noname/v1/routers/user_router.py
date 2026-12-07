@@ -2,22 +2,17 @@ from typing import Annotated
 
 from fastapi import APIRouter, Body, Depends, Query, status
 from pydantic import PositiveInt
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from noname.v1 import models
-
-from .. import cruds, database, dependencies, schemas, utilities
+from noname.v1 import cruds, dependencies, models, schemas, utilities
 
 user_router = APIRouter(prefix="/users", tags=["Users"])
-
-DatabaseDependency = Annotated[AsyncSession, Depends(database.get_db)]
 
 
 @user_router.post(
     path="/", status_code=status.HTTP_201_CREATED, summary="Create a new user."
 )
 async def create(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("usuarios:criar"))],
     data: Annotated[schemas.UserInSchema, Body(description="Data of the user.")],
 ) -> schemas.UserOutSchema:
@@ -32,7 +27,7 @@ async def create(
 
 @user_router.get(path="/", summary="List users with filters, sorting, and pagination.")
 async def get_all_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("usuarios:ver"))],
     page: utilities.PageQueryParameter = 1,
     limit: utilities.LimitQueryParameter = 10,
@@ -74,7 +69,7 @@ async def get_all_by(
 
 @user_router.patch(path="/", summary="Update an existing user.")
 async def update_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("usuarios:editar"))],
     current_user: Annotated[models.UserModel, Depends(dependencies.get_current_user)],
     data: Annotated[schemas.UserUpdateSchema, Body(description="Data of the user.")],
@@ -101,7 +96,7 @@ async def update_by(
     path="/", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a user."
 )
 async def delete_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("usuarios:apagar"))],
     current_user: Annotated[models.UserModel, Depends(dependencies.get_current_user)],
     id: Annotated[
@@ -127,7 +122,7 @@ async def delete_by(
     summary="Assign roles to a user.",
 )
 async def add_roles_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("usuarios:editar"))],
     current_user: Annotated[models.UserModel, Depends(dependencies.get_current_user)],
     roles: Annotated[
@@ -155,7 +150,7 @@ async def add_roles_by(
     summary="Remove roles from a user.",
 )
 async def remove_roles_by(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("usuarios:editar"))],
     current_user: Annotated[models.UserModel, Depends(dependencies.get_current_user)],
     roles: Annotated[

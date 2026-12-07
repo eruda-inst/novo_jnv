@@ -5,9 +5,8 @@ import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from noname.v1 import config, database, models
+from noname.v1 import config, models, utilities
 
 security = HTTPBearer()
 
@@ -16,11 +15,8 @@ _SECRET_KEY: Final[str] = config.settings.jwt_secret_key.get_secret_value()
 _ALGORITHM: Final[str] = config.settings.jwt_algorithm
 
 
-DatabaseDependency = Annotated[AsyncSession, Depends(database.get_db)]
-
-
 async def get_current_user(
-    db: DatabaseDependency,
+    db: utilities.DatabaseDependency,
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(security)],
 ) -> models.UserModel:
     credentials_exception = HTTPException(
@@ -60,7 +56,7 @@ def has_permission(
     required_permission: str,
 ) -> Callable[..., Awaitable[None]]:
     async def check_permission(
-        db: DatabaseDependency,
+        db: utilities.DatabaseDependency,
         current_user: Annotated[models.UserModel, Depends(get_current_user)],
     ) -> None:
         stmt = (
