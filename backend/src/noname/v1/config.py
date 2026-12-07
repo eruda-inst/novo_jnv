@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     jwt_refresh_token_expire_days: PositiveInt = Field(default=1)
     jwt_secret_key: SecretStr = Field(default=SecretStr("..."))
 
+    olt_password_secret_key: SecretStr = Field(default=SecretStr("..."))
+
     timezone: str = Field(default="...")
 
     @computed_field()
