@@ -1,7 +1,6 @@
 from typing import Literal
 
-type SortOrder = Literal["asc", "desc"]
-type SortUsersBy = Literal[
+SortUsersBy = Literal[
     "id",
     "full_name",
     "email",

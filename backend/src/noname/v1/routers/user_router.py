@@ -36,14 +36,8 @@ async def get_all_by(
     _: Annotated[None, Depends(dependencies.has_permission("usuarios:ver"))],
     page: utilities.PageQueryParameter = 1,
     limit: utilities.LimitQueryParameter = 10,
-    sort_by: Annotated[
-        utilities.SortUsersBy,
-        Query(description="Attribute used to sort the retrieved items."),
-    ] = "id",
-    sort_order: Annotated[
-        utilities.SortOrder,
-        Query(description="Direction used to sort the retrieved items."),
-    ] = "desc",
+    sort_by: utilities.SortByQueryParameter[utilities.SortUsersBy] = "id",
+    sort_order: utilities.SortOrderQueryParameter = "desc",
     full_name: Annotated[
         str | None,
         Query(description="Partial filter by full name.", examples=["John Doe"]),

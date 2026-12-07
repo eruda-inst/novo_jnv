@@ -1,4 +1,4 @@
 from .olt_type import Port, Protocol, Vendor
-from .sorting_type import SortOrder, SortUsersBy
+from .sorting_type import SortUsersBy
 
-__all__ = ["Port", "Protocol", "SortOrder", "SortUsersBy", "Vendor"]
+__all__ = ["Port", "Protocol", "SortUsersBy", "Vendor"]
