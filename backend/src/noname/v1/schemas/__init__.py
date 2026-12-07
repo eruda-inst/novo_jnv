@@ -1,7 +1,7 @@
 from .authentication_schema import CredentialsIn, TokenOutSchema
 from .datacom_schema import DatacomAlarmOutSchema
 from .meta_schema import ListOutSchema, MetaOutSchema
-from .olt_schema import OLTInSchema, OLTOutSchema, OLTUpdateSchema
+from .olt_schema import OLTInSchema, OLTOutSchema, OLTUpdateSchema, get_fernet
 from .permission_schema import (
     PermissionInSchema,
     PermissionOutSchema,
@@ -30,4 +30,5 @@ __all__ = [
     "UserInSchema",
     "UserOutSchema",
     "UserUpdateSchema",
+    "get_fernet",
 ]

@@ -1,17 +1,26 @@
 import datetime as dt
+from functools import lru_cache
 from typing import Self
 from zoneinfo import ZoneInfo
 
+from cryptography.fernet import Fernet
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
     PositiveInt,
     field_serializer,
+    field_validator,
     model_validator,
 )
 
 from noname.v1 import config, utilities
+
+
+@lru_cache
+def get_fernet() -> Fernet:
+    key = config.settings.olt_password_secret_key.get_secret_value().encode()
+    return Fernet(key)
 
 
 class OLTInSchema(BaseModel):
@@ -66,6 +75,11 @@ class OLTInSchema(BaseModel):
         description="Indicates whether the OLT is currently active and enabled in the system.",
         examples=[True],
     )
+
+    @field_validator("password")
+    @classmethod
+    def encrypt_password(cls, value: str) -> str:
+        return get_fernet().encrypt(value.encode()).decode()
 
     @model_validator(mode="after")
     def resolve_port_from_protocol(self) -> Self:
@@ -205,3 +219,10 @@ class OLTUpdateSchema(BaseModel):
         description="Indicates whether the OLT is currently active and enabled in the system.",
         examples=[True],
     )
+
+    @field_validator("password")
+    @classmethod
+    def encrypt_password(cls, value: str | None) -> str | None:
+        if value is not None:
+            return get_fernet().encrypt(value.encode()).decode()
+        return None

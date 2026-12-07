@@ -41,11 +41,13 @@ def _build_ssh_client(olt: models.OLTModel) -> clients.SSHClient:
             detail=f"Fabricante '{olt.vendor}' não suportado.",
         )
 
+    plainpassword = schemas.get_fernet().decrypt(str(olt.password).encode()).decode()
+
     return clients.SSHClient(
         hostname=str(olt.ip_address),
         port=int(olt.port),  # type: ignore
         username=str(olt.username),
-        password=str(olt.password),
+        password=plainpassword,
     )
 
 
@@ -114,7 +116,12 @@ async def get_alarms(
         if match_time is not None:
             time = match_time.group()
 
-        normalized_time = time[:-6] + "+00:00" if time is not None else None
+        time_normalized = time[:-6] + "+00:00" if time is not None else None
+        time_utc = (
+            dt.datetime.fromisoformat(time_normalized)
+            if time_normalized is not None
+            else None
+        )
 
         alarms.append(
             schemas.DatacomAlarmOutSchema(
@@ -122,9 +129,7 @@ async def get_alarms(
                 source_value=source_value,
                 name=name,
                 info=info,
-                time=dt.datetime.fromisoformat(normalized_time)
-                if normalized_time is not None
-                else None,
+                time=time_utc,
                 unstable=unstable,
                 severity=severity,
             )

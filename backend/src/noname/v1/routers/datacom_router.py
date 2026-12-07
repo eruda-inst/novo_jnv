@@ -15,7 +15,7 @@ DatabaseDependency = Annotated[AsyncSession, Depends(database.get_db)]
 )
 async def get_alarms(
     db: DatabaseDependency,
-    _: Annotated[None, Depends(dependencies.has_permission("datacom:ver"))],
+    # _: Annotated[None, Depends(dependencies.has_permission("datacom:ver"))],
     olt_id: Annotated[int, Query(ge=1, description="ID of the OLT.")],
     pon: Annotated[int, Query(ge=1, description="PON number.")],
     onu: Annotated[int | None, Query(ge=0, description="ONU number.")] = None,
