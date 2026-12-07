@@ -7,7 +7,16 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from noname.v1 import models, schemas
+from noname.v1 import models, schemas, utilities
+
+_USER_SORT_COLUMNS = {
+    "id": models.UserModel.id,
+    "full_name": models.UserModel.full_name,
+    "email": models.UserModel.email,
+    "is_active": models.UserModel.is_active,
+    "created_at": models.UserModel.created_at,
+    "updated_at": models.UserModel.updated_at,
+}
 
 
 async def _is_super_admin(db: AsyncSession, user_id: PositiveInt) -> bool:
@@ -38,10 +47,12 @@ async def create_user(db: AsyncSession, data: schemas.UserInSchema) -> models.Us
     return new_user
 
 
-async def read_all_users_by(
+async def get_all_users_by(
     db: AsyncSession,
     page: PositiveInt,
     limit: PositiveInt,
+    sort_by: utilities.SortUsersBy = "id",
+    sort_order: utilities.SortOrder = "desc",
     full_name: str | None = None,
     email: str | None = None,
     is_active: bool | None = None,
@@ -64,7 +75,18 @@ async def read_all_users_by(
     item_count = (await db.execute(count_stmt)).scalar()
     item_count = item_count if item_count is not None else 0
 
-    stmt = stmt.order_by(models.UserModel.id.desc())
+    sort_column = _USER_SORT_COLUMNS[sort_by]
+    primary_order = sort_column.asc() if sort_order == "asc" else sort_column.desc()
+
+    if sort_by != "id":
+        tie_breaker = (
+            models.UserModel.id.asc()
+            if sort_order == "asc"
+            else models.UserModel.id.desc()
+        )
+        stmt = stmt.order_by(primary_order, tie_breaker)
+    else:
+        stmt = stmt.order_by(primary_order)
 
     offset = (page - 1) * limit
     stmt = stmt.offset(offset).limit(limit)

@@ -30,12 +30,20 @@ async def create(
     return schemas.UserOutSchema.model_validate(created_user)
 
 
-@user_router.get(path="/", summary="List users with filters and pagination.")
+@user_router.get(path="/", summary="List users with filters, sorting, and pagination.")
 async def get_all_by(
     db: DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("usuarios:ver"))],
     page: utilities.PageQueryParameter = 1,
     limit: utilities.LimitQueryParameter = 10,
+    sort_by: Annotated[
+        utilities.SortUsersBy,
+        Query(description="Attribute used to sort the retrieved items."),
+    ] = "id",
+    sort_order: Annotated[
+        utilities.SortOrder,
+        Query(description="Direction used to sort the retrieved items."),
+    ] = "desc",
     full_name: Annotated[
         str | None,
         Query(description="Partial filter by full name.", examples=["John Doe"]),
@@ -50,14 +58,16 @@ async def get_all_by(
     ] = None,
 ) -> schemas.ListOutSchema[schemas.UserOutSchema]:
     """
-    Retrieve a paginated list of users, optionally filtered.
+    Retrieve a paginated list of users, optionally filtered and sorted.
 
-    Supports partial matching on `full_name` and `email`, and exact matching on `is_active`. Results are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Supports partial matching on `full_name` and `email`, and exact matching on `is_active`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in descending order), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
-    item_count, users = await cruds.read_all_users_by(
+    item_count, users = await cruds.get_all_users_by(
         db=db,
         page=page,
         limit=limit,
+        sort_by=sort_by,
+        sort_order=sort_order,
         full_name=full_name,
         email=email,
         is_active=is_active,
@@ -69,7 +79,7 @@ async def get_all_by(
 
 
 @user_router.patch(path="/", summary="Update an existing user.")
-async def update(
+async def update_by(
     db: DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("usuarios:editar"))],
     current_user: Annotated[models.UserModel, Depends(dependencies.get_current_user)],
