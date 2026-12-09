@@ -7,7 +7,16 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from noname.v1 import models, schemas
+from noname.v1 import models, schemas, utilities
+
+_ROLE_SORT_COLUMNS = {
+    "id": models.RoleModel.id,
+    "code": models.RoleModel.code,
+    "name": models.RoleModel.name,
+    "is_active": models.RoleModel.is_active,
+    "created_at": models.RoleModel.created_at,
+    "updated_at": models.RoleModel.updated_at,
+}
 
 
 async def _is_super_admin(db: AsyncSession, user_id: PositiveInt) -> bool:
@@ -78,6 +87,8 @@ async def get_all_roles_by(
     db: AsyncSession,
     page: PositiveInt,
     limit: PositiveInt,
+    sort_by: utilities.SortRolesBy,
+    sort_order: utilities.SortOrderQueryParameter,
     name: str | None = None,
     code: str | None = None,
     is_active: bool | None = None,
@@ -104,7 +115,18 @@ async def get_all_roles_by(
     item_count = (await db.execute(count_stmt)).scalar()
     item_count = item_count if item_count is not None else 0
 
-    stmt = stmt.order_by(models.RoleModel.id.desc())
+    sort_column = _ROLE_SORT_COLUMNS[sort_by]
+    primary_order = sort_column.asc() if sort_order == "asc" else sort_column.desc()
+
+    if sort_by != "id":
+        tie_breaker = (
+            models.RoleModel.id.asc()
+            if sort_order == "asc"
+            else models.RoleModel.id.desc()
+        )
+        stmt = stmt.order_by(primary_order, tie_breaker)
+    else:
+        stmt = stmt.order_by(primary_order)
 
     offset = (page - 1) * limit
     stmt = stmt.offset(offset).limit(limit)
