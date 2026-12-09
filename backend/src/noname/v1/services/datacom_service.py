@@ -18,6 +18,7 @@ _DATACOM_INFO_RE: Final[re.Pattern[str]] = re.compile(
 _DATACOM_TIME_RE: Final[re.Pattern[str]] = re.compile(
     r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC[\+-]\d"
 )
+_INTERFACE_RE = re.compile(r"\d+/\d+/\d+")
 
 
 def _build_ssh_client(olt: models.OLTModel) -> clients.SSHClient:
@@ -62,7 +63,7 @@ async def _run_command(olt: models.OLTModel, command: str) -> str:
         ) from exc
 
 
-async def get_alarms(
+async def get_datacom_alarms(
     db: AsyncSession,
     page: PositiveInt,
     limit: PositiveInt,
@@ -140,3 +141,23 @@ async def get_alarms(
     paginated_alarms = alarms[offset : offset + limit]
 
     return item_count, paginated_alarms
+
+
+async def get_datacom_pon_count(
+    db: AsyncSession, olt_id: PositiveInt
+) -> schemas.OLTPONCountSchema:
+    olt = await cruds.get_olt_by(db=db, id=olt_id)
+    command = "show interface gpon brief | nomore | tab"
+    output = await _run_command(olt=olt, command=command)
+    raw_lines = output.splitlines()
+
+    pon_count = 0
+
+    for raw_line in raw_lines:
+        line = raw_line.strip()
+        if line:
+            match = _INTERFACE_RE.search(line)
+            if match is not None:
+                pon_count += 1
+
+    return schemas.OLTPONCountSchema(pon_count=pon_count)

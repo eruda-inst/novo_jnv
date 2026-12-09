@@ -1,9 +1,13 @@
 import datetime as dt
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, Field, field_serializer
+from pydantic import BaseModel, Field, PositiveInt, field_serializer
 
 from noname.v1 import config
+
+
+class OLTPONCountSchema(BaseModel):
+    pon_count: PositiveInt = Field(description="OLT PON count.")
 
 
 class DatacomAlarmOutSchema(BaseModel):
