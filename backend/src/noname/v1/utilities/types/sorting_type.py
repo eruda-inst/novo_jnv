@@ -11,3 +11,19 @@ type SortPermissionsBy = Literal[
 type SortRolesBy = Literal[
     "id", "code", "name", "is_active", "created_at", "updated_at"
 ]
+
+type SortOLTsBy = Literal[
+    "id",
+    "ip_address",
+    "protocol",
+    "port",
+    "username",
+    "vendor",
+    "model",
+    "name",
+    "mac_address",
+    "pop_id",
+    "is_active",
+    "created_at",
+    "updated_at",
+]

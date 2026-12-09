@@ -39,12 +39,14 @@ async def get_by(
     return schemas.OLTOutSchema.model_validate(olt)
 
 
-@olt_router.get(path="/all", summary="List OLTs with filters and pagination.")
+@olt_router.get(path="/all", summary="List OLTs with filters, sorting, and pagination.")
 async def get_all_by(
     db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("olts:ver"))],
     page: utilities.PageQueryParameter = 1,
     limit: utilities.LimitQueryParameter = 10,
+    sort_by: utilities.SortByQueryParameter[utilities.SortOLTsBy] = "id",
+    sort_order: utilities.SortOrderQueryParameter = "desc",
     ip_address: Annotated[
         str | None, Query(description="Partial filter by IP address.")
     ] = None,
@@ -70,14 +72,16 @@ async def get_all_by(
     ] = None,
 ) -> schemas.ListOutSchema[schemas.OLTOutSchema]:
     """
-    Retrieve a paginated list of OLTs, optionally filtered.
+    Retrieve a paginated list of OLTs, optionally filtered and sorted.
 
-    Supports partial matching on `ip_address`, `protocol`, `port`, `vendor`, `model`, `name`, and `mac_address`, and exact matching on `pop_id` and `is_active`. Results are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Supports partial matching on `ip_address`, `protocol`, `port`, `vendor`, `model`, `name`, and `mac_address`, and exact matching on `pop_id` and `is_active`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in descending order), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
     item_count, olts = await cruds.get_all_olts_by(
         db=db,
         page=page,
         limit=limit,
+        sort_by=sort_by,
+        sort_order=sort_order,
         ip_address=ip_address,
         protocol=protocol,
         port=port,

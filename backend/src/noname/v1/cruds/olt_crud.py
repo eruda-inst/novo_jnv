@@ -6,7 +6,23 @@ from sqlalchemy import String, cast, func, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from noname.v1 import models, schemas
+from noname.v1 import models, schemas, utilities
+
+_OLT_SORT_COLUMNS = {
+    "id": models.OLTModel.id,
+    "ip_address": models.OLTModel.ip_address,
+    "protocol": models.OLTModel.protocol,
+    "port": models.OLTModel.port,
+    "username": models.OLTModel.username,
+    "vendor": models.OLTModel.vendor,
+    "model": models.OLTModel.model,
+    "name": models.OLTModel.name,
+    "mac_address": models.OLTModel.mac_address,
+    "pop_id": models.OLTModel.pop_id,
+    "is_active": models.OLTModel.is_active,
+    "created_at": models.OLTModel.created_at,
+    "updated_at": models.OLTModel.updated_at,
+}
 
 
 async def create_olt(db: AsyncSession, data: schemas.OLTInSchema) -> models.OLTModel:
@@ -53,6 +69,8 @@ async def get_all_olts_by(
     db: AsyncSession,
     page: PositiveInt,
     limit: PositiveInt,
+    sort_by: utilities.SortOLTsBy,
+    sort_order: utilities.SortOrderQueryParameter,
     ip_address: str | None = None,
     protocol: str | None = None,
     port: PositiveInt | None = None,
@@ -103,7 +121,18 @@ async def get_all_olts_by(
     item_count = (await db.execute(count_stmt)).scalar()
     item_count = item_count if item_count is not None else 0
 
-    stmt = stmt.order_by(models.OLTModel.id.desc())
+    sort_column = _OLT_SORT_COLUMNS[sort_by]
+    primary_order = sort_column.asc() if sort_order == "asc" else sort_column.desc()
+
+    if sort_by != "id":
+        tie_breaker = (
+            models.OLTModel.id.asc()
+            if sort_order == "asc"
+            else models.OLTModel.id.desc()
+        )
+        stmt = stmt.order_by(primary_order, tie_breaker)
+    else:
+        stmt = stmt.order_by(primary_order)
 
     offset = (page - 1) * limit
     stmt = stmt.offset(offset).limit(limit)
