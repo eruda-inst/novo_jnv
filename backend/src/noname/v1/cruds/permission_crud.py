@@ -7,7 +7,16 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from noname.v1 import models, schemas
+from noname.v1 import models, schemas, utilities
+
+_PERMISSION_SORT_COLUMNS = {
+    "id": models.PermissionModel.id,
+    "name": models.PermissionModel.name,
+    "code": models.PermissionModel.code,
+    "is_active": models.PermissionModel.is_active,
+    "created_at": models.PermissionModel.created_at,
+    "updated_at": models.PermissionModel.updated_at,
+}
 
 
 async def create_permission(
@@ -67,6 +76,8 @@ async def get_all_permissions_by(
     db: AsyncSession,
     page: PositiveInt,
     limit: PositiveInt,
+    sort_by: utilities.SortPermissionsBy,
+    sort_order: utilities.SortOrderQueryParameter,
     name: str | None = None,
     code: str | None = None,
     is_active: bool | None = None,
@@ -95,7 +106,18 @@ async def get_all_permissions_by(
     item_count = (await db.execute(count_stmt)).scalar()
     item_count = item_count if item_count is not None else 0
 
-    stmt = stmt.order_by(models.PermissionModel.id.desc())
+    sort_column = _PERMISSION_SORT_COLUMNS[sort_by]
+    primary_order = sort_column.asc() if sort_order == "asc" else sort_column.desc()
+
+    if sort_by != "id":
+        tie_breaker = (
+            models.PermissionModel.id.asc()
+            if sort_order == "asc"
+            else models.PermissionModel.id.desc()
+        )
+        stmt = stmt.order_by(primary_order, tie_breaker)
+    else:
+        stmt = stmt.order_by(primary_order)
 
     offset = (page - 1) * limit
     stmt = stmt.offset(offset).limit(limit)

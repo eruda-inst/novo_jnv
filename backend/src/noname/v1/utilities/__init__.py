@@ -5,7 +5,7 @@ from .common_router_parameters import (
     SortByQueryParameter,
     SortOrderQueryParameter,
 )
-from .types import Port, Protocol, SortUsersBy, Vendor
+from .types import Port, Protocol, SortPermissionsBy, SortUsersBy, Vendor
 
 __all__ = [
     "DatabaseDependency",
@@ -15,6 +15,7 @@ __all__ = [
     "Protocol",
     "SortByQueryParameter",
     "SortOrderQueryParameter",
+    "SortPermissionsBy",
     "SortUsersBy",
     "Vendor",
 ]

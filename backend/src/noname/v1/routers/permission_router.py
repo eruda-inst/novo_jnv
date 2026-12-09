@@ -44,13 +44,15 @@ async def get_by(
 
 
 @permission_router.get(
-    path="/all/", summary="List permissions with filters and pagination."
+    path="/all/", summary="List permissions with filters, sorting, and pagination."
 )
 async def get_all_by(
     db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("permissoes:ver"))],
     page: utilities.PageQueryParameter = 1,
     limit: utilities.LimitQueryParameter = 10,
+    sort_by: utilities.SortByQueryParameter[utilities.SortPermissionsBy] = "id",
+    sort_order: utilities.SortOrderQueryParameter = "desc",
     name: Annotated[str | None, Query(description="Partial filter by name.")] = None,
     code: Annotated[str | None, Query(description="Partial filter by code.")] = None,
     is_active: Annotated[bool | None, Query(description="Filter by status.")] = None,
@@ -59,14 +61,16 @@ async def get_all_by(
     ] = None,
 ) -> schemas.ListOutSchema[schemas.PermissionOutSchema]:
     """
-    Retrieve a paginated list of permissions, optionally filtered.
+    Retrieve a paginated list of permissions, optionally filtered and sorted.
 
-    Supports partial matching on `name` and `code`, and exact matching on `is_active` and `role_id`. Results are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Supports partial matching on `name` and `code`, and exact matching on `is_active` and `role_id`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in descending order), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
     item_count, permissions = await cruds.get_all_permissions_by(
         db=db,
         page=page,
         limit=limit,
+        sort_by=sort_by,
+        sort_order=sort_order,
         name=name,
         code=code,
         is_active=is_active,
