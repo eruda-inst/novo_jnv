@@ -8,8 +8,8 @@ class OLTModel(database.Base):
 
     id = Column(type_=Integer, primary_key=True)
     ip_address = Column(type_=String, nullable=False, unique=True)
-    protocol = Column(type_=String, default="telnet", nullable=False, index=True)
-    port = Column(type_=Integer, default="23", nullable=False, index=True)
+    protocol = Column(type_=String, default="ssh", nullable=False, index=True)
+    port = Column(type_=Integer, default="22", nullable=False, index=True)
     username = Column(type_=String, nullable=False)
     password = Column(type_=String, nullable=False)
     vendor = Column(type_=String, nullable=False, index=True)

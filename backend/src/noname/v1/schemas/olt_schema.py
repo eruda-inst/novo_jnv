@@ -29,14 +29,14 @@ class OLTInSchema(BaseModel):
         examples=["127.0.0.1"],
     )
     protocol: utilities.Protocol | None = Field(
-        default=utilities.Protocol.TELNET,
+        default=utilities.Protocol.SSH,
         description="Remote access protocol used to communicate with the OLT.",
-        examples=[utilities.Protocol.TELNET],
+        examples=[utilities.Protocol.SSH],
     )
     port: PositiveInt | None = Field(
         default=None,
         description="TCP port number for the remote management connection.",
-        examples=[utilities.Port.TELNET],
+        examples=[utilities.Port.SSH],
     )
     username: str = Field(
         description="Username for authenticating to the OLT management interface.",
@@ -104,14 +104,14 @@ class OLTOutSchema(BaseModel):
         examples=["127.0.0.1"],
     )
     protocol: utilities.Protocol | None = Field(
-        default=utilities.Protocol.TELNET,
+        default=utilities.Protocol.SSH,
         description="Remote access protocol used to communicate with the OLT.",
-        examples=[utilities.Protocol.TELNET],
+        examples=[utilities.Protocol.SSH],
     )
     port: utilities.Port | None = Field(
-        default=utilities.Port.TELNET,
+        default=utilities.Port.SSH,
         description="TCP port number for the remote management connection.",
-        examples=[utilities.Port.TELNET],
+        examples=[utilities.Port.SSH],
     )
     username: str = Field(
         description="Username for authenticating to the OLT management interface.",
@@ -172,12 +172,12 @@ class OLTUpdateSchema(BaseModel):
     protocol: utilities.Protocol | None = Field(
         default=None,
         description="Remote access protocol used to communicate with the OLT.",
-        examples=[utilities.Protocol.TELNET],
+        examples=[utilities.Protocol.SSH],
     )
     port: PositiveInt | None = Field(
         default=None,
         description="TCP port number for the remote management connection.",
-        examples=[utilities.Port.TELNET],
+        examples=[utilities.Port.SSH],
     )
     username: str | None = Field(
         default=None,

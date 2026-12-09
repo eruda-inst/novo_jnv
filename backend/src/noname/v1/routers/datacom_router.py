@@ -4,10 +4,10 @@ from fastapi import APIRouter, Depends, Query
 
 from noname.v1 import dependencies, schemas, services, utilities
 
-command_router = APIRouter(prefix="/datacom", tags=["Datacom"])
+datacom_router = APIRouter(prefix="/datacom", tags=["Datacom"])
 
 
-@command_router.get(
+@datacom_router.get(
     path="/alarms", summary="List alarms from a Datacom OLT with pagination."
 )
 async def get_alarms(
