@@ -29,3 +29,8 @@ type SortOLTsBy = Literal[
 ]
 
 type SortDatacomONUsBy = Literal["id", "serial", "ost", "name"]
+
+
+type SortDatacomPONsBy = Literal[
+    "interface", "ds_fec", "us_fec", "admin", "link", "transceiver_type"
+]

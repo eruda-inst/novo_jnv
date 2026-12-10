@@ -1,13 +1,37 @@
 import datetime as dt
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, Field, NonNegativeInt, PositiveInt, field_serializer
+from pydantic import BaseModel, Field, NonNegativeInt, field_serializer
 
 from noname.v1 import config
 
 
-class DatacomPONCountOutSchema(BaseModel):
-    pon_count: PositiveInt = Field(description="OLT PON count.")
+class DatacomPONOutSchema(BaseModel):
+    interface: str = Field(
+        description="Interface identifier of the PON port.",
+        examples=["1/1/1"],
+    )
+    ds_fec: str = Field(
+        description="Downstream FEC status of the PON port.",
+        examples=["Enabled"],
+    )
+    us_fec: str = Field(
+        description="Upstream FEC status of the PON port.",
+        examples=["Enabled"],
+    )
+    admin: str = Field(
+        description="Administrative status of the PON port.",
+        examples=["Enabled"],
+    )
+    link: str = Field(
+        description="Operational link status of the PON port.",
+        examples=["Up"],
+    )
+    transceiver_type: str | None = Field(
+        default=None,
+        description="Transceiver type installed in the PON port.",
+        examples=["taclink-datacom-custom"],
+    )
 
 
 class DatacomONUOutSchema(BaseModel):

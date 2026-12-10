@@ -8,17 +8,25 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from noname.v1 import clients, cruds, models, schemas, utilities
 
+# 1/1/4           Enabled     Enabled     Enabled     Up          taclink-datacom-custom
+# 1/1/6           Enabled     Enabled     Enabled     Up          opway-OP46D1-datacom-custom
+# 1/1/7           Enabled     Enabled     Enabled     Down        N/A
+
+
 _ONU_RE: Final[re.Pattern[str]] = re.compile(
     r"\d+/\d+/\d+\s+\d+\s+\w{12}\s+(Up|Down)\s+\w+\s{0,}\S{0,}"
 )
+_PON_RE: Final[re.Pattern[str]] = re.compile(
+    r"\d+/\d+/\d+\s+\w+\s+\w+\s+\w+\s+\w+\s+\w+[-/]?\w+[-/]?\w{0,}[-/]?\w{0,}"
+)
 _GPON_RE: Final[re.Pattern[str]] = re.compile(r"gpon-\d+/\d+/\d+/(\d+)")
+_INTERFACE_RE: Final[re.Pattern[str]] = re.compile(r"\d+/\d+/\d+")
 _DATACOM_INFO_RE: Final[re.Pattern[str]] = re.compile(
     r"ONU Loss of signal|Signal loss of ONU|Receive dying gasp of ONU|Deactivate failure of ONU|Drift of (?:the )?window of ONU|Loss of GEM channel delineation|Loss of acknowledge with ONU|Loss of PLOAM for ONU|Loss of burst of ONU|Loss of frame of ONU|Loss of OMCC channel|Loss of PLOAM channel|Link mismatch of ONU|Auto provisioning fail|ONU auto provisioning fail|ONU down|The ONU has an internal problem/defect or ONU was disconnected from the PON link|ONU equipment failure|ONU password mismatch|ONU self-test failure|Physical equipment error of ONU|Remote defect indication of ONU|Signal degraded of ONU|Signal fail of ONU|Start-up failure of ONU|Transmission interference warning of ONU"
 )
 _DATACOM_TIME_RE: Final[re.Pattern[str]] = re.compile(
     r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC[\+-]\d"
 )
-_INTERFACE_RE = re.compile(r"\d+/\d+/\d+")
 
 
 def _build_ssh_client(olt: models.OLTModel) -> clients.SSHClient:
@@ -91,6 +99,196 @@ def _sort_datacom_onus(
         key=lambda onu: (getattr(onu, sort_by).lower(), onu.id),
         reverse=is_desc,
     )
+
+
+def _interface_sort_key(interface: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in interface.split("/"))
+
+
+def _sort_datacom_pons(
+    pons: list[schemas.DatacomPONOutSchema],
+    sort_by: utilities.SortDatacomPONsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.DatacomPONOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "interface":
+        return sorted(
+            pons,
+            key=lambda pon: _interface_sort_key(pon.interface),
+            reverse=is_desc,
+        )
+
+    if sort_by == "transceiver_type":
+        with_transceiver = sorted(
+            (pon for pon in pons if pon.transceiver_type is not None),
+            key=lambda pon: (
+                (pon.transceiver_type or "").lower(),
+                _interface_sort_key(pon.interface),
+            ),
+            reverse=is_desc,
+        )
+        without_transceiver = sorted(
+            (pon for pon in pons if pon.transceiver_type is None),
+            key=lambda pon: _interface_sort_key(pon.interface),
+            reverse=is_desc,
+        )
+        return with_transceiver + without_transceiver
+
+    return sorted(
+        pons,
+        key=lambda pon: (
+            getattr(pon, sort_by).lower(),
+            _interface_sort_key(pon.interface),
+        ),
+        reverse=is_desc,
+    )
+
+
+async def get_datacom_pons(
+    db: AsyncSession,
+    olt_id: PositiveInt,
+    slot: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortDatacomPONsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    interface: str | None = None,
+    ds_fec: str | None = None,
+    us_fec: str | None = None,
+    admin: str | None = None,
+    link: str | None = None,
+    transceiver_type: str | None = None,
+) -> tuple[NonNegativeInt, list[schemas.DatacomPONOutSchema]]:
+    olt = await cruds.get_olt_by(db=db, id=olt_id)
+    command = f"show interface gpon 1/{slot} brief | nomore"
+    output = await _run_command(olt=olt, command=command)
+
+    pons: list[schemas.DatacomPONOutSchema] = []
+
+    for raw_line in output.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+
+        match = _PON_RE.search(line)
+        if match is None:
+            continue
+
+        result = match.group()
+        parts = result.split()
+
+        pons.append(
+            schemas.DatacomPONOutSchema(
+                interface=parts[0],
+                ds_fec=parts[1],
+                us_fec=parts[2],
+                admin=parts[3],
+                link=parts[4],
+                transceiver_type=None if parts[5].upper() == "N/A" else parts[5],
+            )
+        )
+
+    if interface is not None and interface.strip():
+        interface_filter = interface.strip().lower()
+        pons = [pon for pon in pons if interface_filter in pon.interface.lower()]
+
+    if ds_fec is not None and ds_fec.strip():
+        ds_fec_filter = ds_fec.strip().lower()
+        pons = [pon for pon in pons if ds_fec_filter in pon.ds_fec.lower()]
+
+    if us_fec is not None and us_fec.strip():
+        us_fec_filter = us_fec.strip().lower()
+        pons = [pon for pon in pons if us_fec_filter in pon.us_fec.lower()]
+
+    if admin is not None and admin.strip():
+        admin_filter = admin.strip().lower()
+        pons = [pon for pon in pons if admin_filter in pon.admin.lower()]
+
+    if link is not None and link.strip():
+        link_filter = link.strip().lower()
+        pons = [pon for pon in pons if link_filter in pon.link.lower()]
+
+    if transceiver_type is not None and transceiver_type.strip():
+        transceiver_type_filter = transceiver_type.strip().lower()
+        pons = [
+            pon
+            for pon in pons
+            if pon.transceiver_type is not None
+            and transceiver_type_filter in pon.transceiver_type.lower()
+        ]
+
+    pons = _sort_datacom_pons(pons=pons, sort_by=sort_by, sort_order=sort_order)
+
+    item_count = len(pons)
+    offset = (page - 1) * limit
+    paginated_pons = pons[offset : offset + limit]
+
+    return item_count, paginated_pons
+
+
+async def get_datacom_onus(
+    db: AsyncSession,
+    olt_id: PositiveInt,
+    pon: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortDatacomONUsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    serial: str | None = None,
+    ost: str | None = None,
+    name: str | None = None,
+) -> tuple[NonNegativeInt, list[schemas.DatacomONUOutSchema]]:
+    olt = await cruds.get_olt_by(db=db, id=olt_id)
+    command = f"show interface gpon 1/1/{pon} onu | nomore"
+    output = await _run_command(olt=olt, command=command)
+
+    onus: list[schemas.DatacomONUOutSchema] = []
+
+    for raw_line in output.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+
+        match = _ONU_RE.search(line)
+        if match is None:
+            continue
+
+        result = match.group()
+        parts = result.split()
+
+        onus.append(
+            schemas.DatacomONUOutSchema(
+                id=int(parts[1]),
+                serial=parts[2],
+                ost=parts[3],
+                name=parts[5] if len(parts) >= 6 else None,
+            )
+        )
+
+    if serial is not None and serial.strip():
+        serial_filter = serial.strip().lower()
+        onus = [onu for onu in onus if serial_filter in onu.serial.lower()]
+
+    if ost is not None and ost.strip():
+        ost_filter = ost.strip().lower()
+        onus = [onu for onu in onus if ost_filter in onu.ost.lower()]
+
+    if name is not None and name.strip():
+        name_filter = name.strip().lower()
+        onus = [
+            onu
+            for onu in onus
+            if onu.name is not None and name_filter in onu.name.lower()
+        ]
+
+    onus = _sort_datacom_onus(onus=onus, sort_by=sort_by, sort_order=sort_order)
+
+    item_count = len(onus)
+    offset = (page - 1) * limit
+    paginated_onus = onus[offset : offset + limit]
+
+    return item_count, paginated_onus
 
 
 async def get_datacom_alarms(
@@ -171,87 +369,3 @@ async def get_datacom_alarms(
     paginated_alarms = alarms[offset : offset + limit]
 
     return item_count, paginated_alarms
-
-
-async def get_datacom_pon_count(
-    db: AsyncSession, olt_id: PositiveInt
-) -> schemas.DatacomPONCountOutSchema:
-    olt = await cruds.get_olt_by(db=db, id=olt_id)
-    command = "show interface gpon brief | nomore | tab"
-    output = await _run_command(olt=olt, command=command)
-    raw_lines = output.splitlines()
-
-    pon_count = 0
-
-    for raw_line in raw_lines:
-        line = raw_line.strip()
-        if line:
-            match = _INTERFACE_RE.search(line)
-            if match is not None:
-                pon_count += 1
-
-    return schemas.DatacomPONCountOutSchema(pon_count=pon_count)
-
-
-async def get_datacom_onus(
-    db: AsyncSession,
-    olt_id: PositiveInt,
-    pon: PositiveInt,
-    page: PositiveInt,
-    limit: PositiveInt,
-    sort_by: utilities.SortDatacomONUsBy,
-    sort_order: utilities.SortOrderQueryParameter,
-    serial: str | None = None,
-    ost: str | None = None,
-    name: str | None = None,
-) -> tuple[NonNegativeInt, list[schemas.DatacomONUOutSchema]]:
-    olt = await cruds.get_olt_by(db=db, id=olt_id)
-    command = f"show interface gpon 1/1/{pon} onu | nomore"
-    output = await _run_command(olt=olt, command=command)
-
-    onus: list[schemas.DatacomONUOutSchema] = []
-
-    for raw_line in output.splitlines():
-        line = raw_line.strip()
-        if not line:
-            continue
-
-        match = _ONU_RE.search(line)
-        if match is None:
-            continue
-
-        result = match.group()
-        parts = result.split()
-
-        onus.append(
-            schemas.DatacomONUOutSchema(
-                id=int(parts[1]),
-                serial=parts[2],
-                ost=parts[3],
-                name=parts[5] if len(parts) >= 6 else None,
-            )
-        )
-
-    if serial is not None and serial.strip():
-        serial_filter = serial.strip().lower()
-        onus = [onu for onu in onus if serial_filter in onu.serial.lower()]
-
-    if ost is not None and ost.strip():
-        ost_filter = ost.strip().lower()
-        onus = [onu for onu in onus if ost_filter in onu.ost.lower()]
-
-    if name is not None and name.strip():
-        name_filter = name.strip().lower()
-        onus = [
-            onu
-            for onu in onus
-            if onu.name is not None and name_filter in onu.name.lower()
-        ]
-
-    onus = _sort_datacom_onus(onus=onus, sort_by=sort_by, sort_order=sort_order)
-
-    item_count = len(onus)
-    offset = (page - 1) * limit
-    paginated_onus = onus[offset : offset + limit]
-
-    return item_count, paginated_onus
