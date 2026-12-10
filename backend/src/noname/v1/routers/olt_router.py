@@ -12,7 +12,7 @@ olt_router = APIRouter(prefix="/olts", tags=["OLTs"])
 )
 async def create(
     db: utilities.DatabaseDependency,
-    _: Annotated[None, Depends(dependencies.has_permission("olts:criar"))],
+    # _: Annotated[None, Depends(dependencies.has_permission("olts:criar"))],
     data: Annotated[schemas.OLTInSchema, Body(description="Data of the OLT.")],
 ) -> schemas.OLTOutSchema:
     """

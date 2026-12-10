@@ -27,3 +27,5 @@ type SortOLTsBy = Literal[
     "created_at",
     "updated_at",
 ]
+
+type SortDatacomONUsBy = Literal["id", "serial", "ost", "name"]

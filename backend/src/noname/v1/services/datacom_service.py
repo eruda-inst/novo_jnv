@@ -63,6 +63,36 @@ async def _run_command(olt: models.OLTModel, command: str) -> str:
         ) from exc
 
 
+def _sort_datacom_onus(
+    onus: list[schemas.DatacomONUOutSchema],
+    sort_by: utilities.SortDatacomONUsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.DatacomONUOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "id":
+        return sorted(onus, key=lambda onu: onu.id, reverse=is_desc)
+
+    if sort_by == "name":
+        with_name = sorted(
+            (onu for onu in onus if onu.name is not None),
+            key=lambda onu: ((onu.name or "").lower(), onu.id),
+            reverse=is_desc,
+        )
+        without_name = sorted(
+            (onu for onu in onus if onu.name is None),
+            key=lambda onu: onu.id,
+            reverse=is_desc,
+        )
+        return with_name + without_name
+
+    return sorted(
+        onus,
+        key=lambda onu: (getattr(onu, sort_by).lower(), onu.id),
+        reverse=is_desc,
+    )
+
+
 async def get_datacom_alarms(
     db: AsyncSession,
     page: PositiveInt,
@@ -145,7 +175,7 @@ async def get_datacom_alarms(
 
 async def get_datacom_pon_count(
     db: AsyncSession, olt_id: PositiveInt
-) -> schemas.OLTPONCountSchema:
+) -> schemas.DatacomPONCountOutSchema:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
     command = "show interface gpon brief | nomore | tab"
     output = await _run_command(olt=olt, command=command)
@@ -160,4 +190,68 @@ async def get_datacom_pon_count(
             if match is not None:
                 pon_count += 1
 
-    return schemas.OLTPONCountSchema(pon_count=pon_count)
+    return schemas.DatacomPONCountOutSchema(pon_count=pon_count)
+
+
+async def get_datacom_onus(
+    db: AsyncSession,
+    olt_id: PositiveInt,
+    pon: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortDatacomONUsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    serial: str | None = None,
+    ost: str | None = None,
+    name: str | None = None,
+) -> tuple[NonNegativeInt, list[schemas.DatacomONUOutSchema]]:
+    olt = await cruds.get_olt_by(db=db, id=olt_id)
+    command = f"show interface gpon 1/1/{pon} onu | nomore"
+    output = await _run_command(olt=olt, command=command)
+
+    onus: list[schemas.DatacomONUOutSchema] = []
+
+    for raw_line in output.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+
+        match = _ONU_RE.search(line)
+        if match is None:
+            continue
+
+        result = match.group()
+        parts = result.split()
+
+        onus.append(
+            schemas.DatacomONUOutSchema(
+                id=int(parts[1]),
+                serial=parts[2],
+                ost=parts[3],
+                name=parts[5] if len(parts) >= 6 else None,
+            )
+        )
+
+    if serial is not None and serial.strip():
+        serial_filter = serial.strip().lower()
+        onus = [onu for onu in onus if serial_filter in onu.serial.lower()]
+
+    if ost is not None and ost.strip():
+        ost_filter = ost.strip().lower()
+        onus = [onu for onu in onus if ost_filter in onu.ost.lower()]
+
+    if name is not None and name.strip():
+        name_filter = name.strip().lower()
+        onus = [
+            onu
+            for onu in onus
+            if onu.name is not None and name_filter in onu.name.lower()
+        ]
+
+    onus = _sort_datacom_onus(onus=onus, sort_by=sort_by, sort_order=sort_order)
+
+    item_count = len(onus)
+    offset = (page - 1) * limit
+    paginated_onus = onus[offset : offset + limit]
+
+    return item_count, paginated_onus

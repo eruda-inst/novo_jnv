@@ -1,13 +1,27 @@
 import datetime as dt
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, Field, PositiveInt, field_serializer
+from pydantic import BaseModel, Field, NonNegativeInt, PositiveInt, field_serializer
 
 from noname.v1 import config
 
 
-class OLTPONCountSchema(BaseModel):
+class DatacomPONCountOutSchema(BaseModel):
     pon_count: PositiveInt = Field(description="OLT PON count.")
+
+
+class DatacomONUOutSchema(BaseModel):
+    id: NonNegativeInt = Field(description="ID of the ONU.", examples=[1])
+    serial: str = Field(
+        min_length=12,
+        max_length=12,
+        description="Serial number of the ONU.",
+        examples=["ABCDEF123456"],
+    )
+    ost: str = Field(description="OST of the ONU.", examples=["Up"])
+    name: str | None = Field(
+        default=None, description="Name of the ONU.", examples=["nameoftheonu"]
+    )
 
 
 class DatacomAlarmOutSchema(BaseModel):
