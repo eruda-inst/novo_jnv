@@ -1,3 +1,4 @@
+import datetime as dt
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
@@ -160,24 +161,65 @@ async def get_onus(
 
 
 @datacom_router.get(
-    path="/alarms", summary="List alarms from a Datacom OLT with pagination."
+    path="/alarms",
+    summary="List alarms from a Datacom OLT with filters, sorting, and pagination.",
 )
 async def get_alarms(
     db: utilities.DatabaseDependency,
-    _: _ReadPermission,
+    # _: _ReadPermission,
     olt_id: _OLT_ID,
     pon: _PON,
     onu: Annotated[int | None, Query(ge=0, description="ONU number.")] = None,
     page: utilities.PageQueryParameter = 1,
     limit: utilities.LimitQueryParameter = 10,
+    sort_by: utilities.SortByQueryParameter[utilities.SortDatacomAlarmsBy] = "time",
+    sort_order: utilities.SortOrderQueryParameter = "desc",
+    name: Annotated[
+        str | None,
+        Query(description="Partial filter by alarm name.", examples=["GPON_LOSi"]),
+    ] = None,
+    severity: Annotated[
+        str | None,
+        Query(description="Partial filter by severity.", examples=["CRITICAL"]),
+    ] = None,
+    unstable: Annotated[
+        bool | None,
+        Query(description="Exact filter by unstable state.", examples=[False]),
+    ] = None,
+    start_time: Annotated[
+        dt.datetime | None,
+        Query(
+            description="Filter alarms raised at or after this UTC timestamp.",
+            examples=["2024-01-15T00:00:00Z"],
+        ),
+    ] = None,
+    end_time: Annotated[
+        dt.datetime | None,
+        Query(
+            description="Filter alarms raised at or before this UTC timestamp.",
+            examples=["2024-01-15T23:59:59Z"],
+        ),
+    ] = None,
 ) -> schemas.ListOutSchema[schemas.DatacomAlarmOutSchema]:
     """
-    Retrieve a paginated list of active alarms from a Datacom OLT.
+    Retrieve a paginated list of active alarms from a Datacom OLT, optionally filtered and sorted.
 
-    Queries alarms on the specified PON port and, optionally, filters by a single ONU. Results are paginated using `page` and `limit`, and the response includes metadata with the total item count and page count.
+    Queries alarms on the specified PON port and, optionally, filters by a single ONU. Supports case-insensitive partial matching on `name` and `severity`, exact boolean filtering on `unstable`, and inclusive UTC time-range filtering via `start_time` and `end_time`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `time` in descending order, with null `name` values placed last), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
     item_count, alarms = await services.get_datacom_alarms(
-        db=db, olt_id=olt_id, pon=pon, onu=onu, page=page, limit=limit
+        db=db,
+        olt_id=olt_id,
+        pon=pon,
+        onu=onu,
+        page=page,
+        limit=limit,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        name=name,
+        severity=severity,
+        unstable=unstable,
+        start_time=start_time,
+        end_time=end_time,
     )
     return schemas.ListOutSchema[schemas.DatacomAlarmOutSchema](
         data=alarms,

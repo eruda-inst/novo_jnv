@@ -25,6 +25,12 @@ _DATACOM_TIME_RE: Final[re.Pattern[str]] = re.compile(
 )
 
 
+def _normalize_utc(value: dt.datetime) -> dt.datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=dt.UTC)
+    return value.astimezone(dt.UTC)
+
+
 def _build_ssh_client(olt: models.OLTModel) -> clients.SSHClient:
     olt_label = olt.name or olt.ip_address
 
@@ -138,6 +144,47 @@ def _sort_datacom_slots(
     return sorted(
         slots,
         key=lambda slot: (getattr(slot, sort_by).lower(), slot.id),
+        reverse=is_desc,
+    )
+
+
+def _sort_datacom_alarms(
+    alarms: list[schemas.DatacomAlarmOutSchema],
+    sort_by: utilities.SortDatacomAlarmsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.DatacomAlarmOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "time":
+        return sorted(
+            alarms,
+            key=lambda alarm: (alarm.time, alarm.id),
+            reverse=is_desc,
+        )
+
+    if sort_by == "unstable":
+        return sorted(
+            alarms,
+            key=lambda alarm: (alarm.unstable, alarm.id),
+            reverse=is_desc,
+        )
+
+    if sort_by == "name":
+        with_name = sorted(
+            (alarm for alarm in alarms if alarm.name is not None),
+            key=lambda alarm: ((alarm.name or "").lower(), alarm.id),
+            reverse=is_desc,
+        )
+        without_name = sorted(
+            (alarm for alarm in alarms if alarm.name is None),
+            key=lambda alarm: alarm.id,
+            reverse=is_desc,
+        )
+        return with_name + without_name
+
+    return sorted(
+        alarms,
+        key=lambda alarm: (alarm.severity.lower(), alarm.id),
         reverse=is_desc,
     )
 
@@ -349,11 +396,18 @@ async def get_datacom_onus(
 
 async def get_datacom_alarms(
     db: AsyncSession,
-    page: PositiveInt,
-    limit: PositiveInt,
     olt_id: PositiveInt,
     pon: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortDatacomAlarmsBy,
+    sort_order: utilities.SortOrderQueryParameter,
     onu: NonNegativeInt | None = None,
+    name: str | None = None,
+    severity: str | None = None,
+    unstable: bool | None = None,
+    start_time: dt.datetime | None = None,
+    end_time: dt.datetime | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.DatacomAlarmOutSchema]]:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
 
@@ -372,26 +426,28 @@ async def get_datacom_alarms(
         if not alarm:
             continue
 
+        match_gpon = _GPON_RE.search(string=alarm)
+        if match_gpon is None:
+            continue
+
         parts = alarm.split()
 
         type_ = None
-        source_value = None
-        name = None
+        name_ = None
         info = None
         time = None
-        unstable = None
-        severity = None
+        unstable_ = None
+        severity_ = None
 
         if len(parts) >= 1:
             type_ = parts[0]
 
         if len(parts) >= 2:
-            source_value = parts[1]
-            severity = parts[-1]
+            severity_ = parts[-1]
 
         if len(parts) >= 3:
-            name = parts[2]
-            unstable = parts[-2].lower() == "true"
+            name_ = parts[2]
+            unstable_ = parts[-2].lower() == "true"
 
         match_info = _DATACOM_INFO_RE.search(string=alarm)
         if match_info is not None:
@@ -408,17 +464,53 @@ async def get_datacom_alarms(
             else None
         )
 
+        if (
+            type_ is None
+            or info is None
+            or time_utc is None
+            or unstable_ is None
+            or severity_ is None
+        ):
+            continue
+
         alarms.append(
             schemas.DatacomAlarmOutSchema(
+                id=int(match_gpon.group(1)),
                 type=type_,
-                source_value=source_value,
-                name=name,
+                name=name_,
                 info=info,
                 time=time_utc,
-                unstable=unstable,
-                severity=severity,
+                unstable=unstable_,
+                severity=severity_,
             )
         )
+
+    if name is not None and name.strip():
+        name_filter = name.strip().lower()
+        alarms = [
+            alarm
+            for alarm in alarms
+            if alarm.name is not None and name_filter in alarm.name.lower()
+        ]
+
+    if severity is not None and severity.strip():
+        severity_filter = severity.strip().lower()
+        alarms = [
+            alarm for alarm in alarms if severity_filter in alarm.severity.lower()
+        ]
+
+    if unstable is not None:
+        alarms = [alarm for alarm in alarms if alarm.unstable is unstable]
+
+    if start_time is not None:
+        start_time_utc = _normalize_utc(start_time)
+        alarms = [alarm for alarm in alarms if alarm.time >= start_time_utc]
+
+    if end_time is not None:
+        end_time_utc = _normalize_utc(end_time)
+        alarms = [alarm for alarm in alarms if alarm.time <= end_time_utc]
+
+    alarms = _sort_datacom_alarms(alarms=alarms, sort_by=sort_by, sort_order=sort_order)
 
     item_count = len(alarms)
     offset = (page - 1) * limit

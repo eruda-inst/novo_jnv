@@ -1,5 +1,6 @@
 from .olt_type import Port, Protocol, Vendor
 from .sorting_type import (
+    SortDatacomAlarmsBy,
     SortDatacomONUsBy,
     SortDatacomPONsBy,
     SortDatacomSlotsBy,
@@ -12,6 +13,7 @@ from .sorting_type import (
 __all__ = [
     "Port",
     "Protocol",
+    "SortDatacomAlarmsBy",
     "SortDatacomONUsBy",
     "SortDatacomPONsBy",
     "SortDatacomSlotsBy",

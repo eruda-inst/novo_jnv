@@ -36,3 +36,6 @@ type SortDatacomPONsBy = Literal[
 ]
 
 type SortDatacomSlotsBy = Literal["id", "model", "role", "status", "firmware_version"]
+
+
+type SortDatacomAlarmsBy = Literal["name", "time", "unstable", "severity"]

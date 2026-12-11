@@ -8,6 +8,7 @@ from .common_router_parameters import (
 from .types import (
     Port,
     Protocol,
+    SortDatacomAlarmsBy,
     SortDatacomONUsBy,
     SortDatacomPONsBy,
     SortDatacomSlotsBy,
@@ -25,6 +26,7 @@ __all__ = [
     "Port",
     "Protocol",
     "SortByQueryParameter",
+    "SortDatacomAlarmsBy",
     "SortDatacomONUsBy",
     "SortDatacomPONsBy",
     "SortDatacomSlotsBy",
