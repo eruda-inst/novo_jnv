@@ -3,6 +3,7 @@ from .datacom_schema import (
     DatacomAlarmOutSchema,
     DatacomONUOutSchema,
     DatacomPONOutSchema,
+    DatacomSlotOutSchema,
 )
 from .meta_schema import ListOutSchema, MetaOutSchema
 from .olt_schema import OLTInSchema, OLTOutSchema, OLTUpdateSchema, get_fernet
@@ -20,11 +21,11 @@ __all__ = [
     "DatacomAlarmOutSchema",
     "DatacomONUOutSchema",
     "DatacomPONOutSchema",
+    "DatacomSlotOutSchema",
     "ListOutSchema",
     "MetaOutSchema",
     "OLTInSchema",
     "OLTOutSchema",
-    "OLTPONCountSchema",
     "OLTUpdateSchema",
     "PermissionInSchema",
     "PermissionOutSchema",
