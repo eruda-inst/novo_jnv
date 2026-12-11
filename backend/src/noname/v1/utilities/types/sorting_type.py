@@ -32,5 +32,7 @@ type SortDatacomONUsBy = Literal["id", "serial", "ost", "name"]
 
 
 type SortDatacomPONsBy = Literal[
-    "interface", "ds_fec", "us_fec", "admin", "link", "transceiver_type"
+    "id", "ds_fec", "us_fec", "admin", "link", "transceiver_type"
 ]
+
+type SortDatacomSlotsBy = Literal["id", "model", "role", "status", "firmware_version"]

@@ -8,14 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from noname.v1 import clients, cruds, models, schemas, utilities
 
-# 1/1/4           Enabled     Enabled     Enabled     Up          taclink-datacom-custom
-# 1/1/6           Enabled     Enabled     Enabled     Up          opway-OP46D1-datacom-custom
-# 1/1/7           Enabled     Enabled     Enabled     Down        N/A
-
-
 _ONU_RE: Final[re.Pattern[str]] = re.compile(
     r"\d+/\d+/\d+\s+\d+\s+\w{12}\s+(Up|Down)\s+\w+\s{0,}\S{0,}"
 )
+_SLOT_RE: Final[re.Pattern[str]] = re.compile(r"\d+/\d+\s+\S+\s+\w+\s+\w+\s+\S+")
 _PON_RE: Final[re.Pattern[str]] = re.compile(
     r"\d+/\d+/\d+\s+\w+\s+\w+\s+\w+\s+\w+\s+\w+[-/]?\w+[-/]?\w{0,}[-/]?\w{0,}"
 )
@@ -101,10 +97,6 @@ def _sort_datacom_onus(
     )
 
 
-def _interface_sort_key(interface: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in interface.split("/"))
-
-
 def _sort_datacom_pons(
     pons: list[schemas.DatacomPONOutSchema],
     sort_by: utilities.SortDatacomPONsBy,
@@ -112,37 +104,106 @@ def _sort_datacom_pons(
 ) -> list[schemas.DatacomPONOutSchema]:
     is_desc = sort_order == "desc"
 
-    if sort_by == "interface":
-        return sorted(
-            pons,
-            key=lambda pon: _interface_sort_key(pon.interface),
-            reverse=is_desc,
-        )
+    if sort_by == "id":
+        return sorted(pons, key=lambda pon: pon.id, reverse=is_desc)
 
     if sort_by == "transceiver_type":
         with_transceiver = sorted(
             (pon for pon in pons if pon.transceiver_type is not None),
-            key=lambda pon: (
-                (pon.transceiver_type or "").lower(),
-                _interface_sort_key(pon.interface),
-            ),
+            key=lambda pon: ((pon.transceiver_type or "").lower(), pon.id),
             reverse=is_desc,
         )
         without_transceiver = sorted(
             (pon for pon in pons if pon.transceiver_type is None),
-            key=lambda pon: _interface_sort_key(pon.interface),
+            key=lambda pon: pon.id,
             reverse=is_desc,
         )
         return with_transceiver + without_transceiver
 
     return sorted(
-        pons,
-        key=lambda pon: (
-            getattr(pon, sort_by).lower(),
-            _interface_sort_key(pon.interface),
-        ),
+        pons, key=lambda pon: (getattr(pon, sort_by).lower(), pon.id), reverse=is_desc
+    )
+
+
+def _sort_datacom_slots(
+    slots: list[schemas.DatacomSlotOutSchema],
+    sort_by: utilities.SortDatacomSlotsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.DatacomSlotOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "id":
+        return sorted(slots, key=lambda slot: slot.id, reverse=is_desc)
+
+    return sorted(
+        slots,
+        key=lambda slot: (getattr(slot, sort_by).lower(), slot.id),
         reverse=is_desc,
     )
+
+
+async def get_datacom_slots(
+    db: AsyncSession,
+    olt_id: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortDatacomSlotsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    model: str | None = None,
+    role: str | None = None,
+    status: str | None = None,
+    firmware_version: str | None = None,
+) -> tuple[NonNegativeInt, list[schemas.DatacomSlotOutSchema]]:
+    olt = await cruds.get_olt_by(db=db, id=olt_id)
+    command = "show platform | nomore"
+    output = await _run_command(olt=olt, command=command)
+
+    slots: list[schemas.DatacomSlotOutSchema] = []
+
+    for raw_line in output.splitlines():
+        line = raw_line.strip()
+        if not line or _SLOT_RE.match(line) is None:
+            continue
+
+        parts = line.split()
+
+        slots.append(
+            schemas.DatacomSlotOutSchema(
+                id=int(parts[0].split("/")[1]),
+                model=parts[1],
+                role=parts[2],
+                status=parts[3],
+                firmware_version=parts[4],
+            )
+        )
+
+    if model is not None and model.strip():
+        model_filter = model.strip().lower()
+        slots = [slot for slot in slots if model_filter in slot.model.lower()]
+
+    if role is not None and role.strip():
+        role_filter = role.strip().lower()
+        slots = [slot for slot in slots if role_filter in slot.role.lower()]
+
+    if status is not None and status.strip():
+        status_filter = status.strip().lower()
+        slots = [slot for slot in slots if status_filter in slot.status.lower()]
+
+    if firmware_version is not None and firmware_version.strip():
+        firmware_version_filter = firmware_version.strip().lower()
+        slots = [
+            slot
+            for slot in slots
+            if firmware_version_filter in slot.firmware_version.lower()
+        ]
+
+    slots = _sort_datacom_slots(slots=slots, sort_by=sort_by, sort_order=sort_order)
+
+    item_count = len(slots)
+    offset = (page - 1) * limit
+    paginated_slots = slots[offset : offset + limit]
+
+    return item_count, paginated_slots
 
 
 async def get_datacom_pons(
@@ -153,7 +214,6 @@ async def get_datacom_pons(
     limit: PositiveInt,
     sort_by: utilities.SortDatacomPONsBy,
     sort_order: utilities.SortOrderQueryParameter,
-    interface: str | None = None,
     ds_fec: str | None = None,
     us_fec: str | None = None,
     admin: str | None = None,
@@ -180,7 +240,7 @@ async def get_datacom_pons(
 
         pons.append(
             schemas.DatacomPONOutSchema(
-                interface=parts[0],
+                id=int(parts[0].split("/")[2]),
                 ds_fec=parts[1],
                 us_fec=parts[2],
                 admin=parts[3],
@@ -188,10 +248,6 @@ async def get_datacom_pons(
                 transceiver_type=None if parts[5].upper() == "N/A" else parts[5],
             )
         )
-
-    if interface is not None and interface.strip():
-        interface_filter = interface.strip().lower()
-        pons = [pon for pon in pons if interface_filter in pon.interface.lower()]
 
     if ds_fec is not None and ds_fec.strip():
         ds_fec_filter = ds_fec.strip().lower()

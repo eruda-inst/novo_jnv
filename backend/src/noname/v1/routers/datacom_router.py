@@ -13,9 +13,48 @@ type _ReadPermission = Annotated[
 type _PON = Annotated[int, Query(ge=1, description="PON number.")]
 
 
-@datacom_router.get(path="/slots", summary="Summary.")
-async def get_slots():
-    pass
+@datacom_router.get(
+    path="/slots",
+    summary="List slots from a Datacom OLT with filters, sorting, and pagination.",
+)
+async def get_slots(
+    db: utilities.DatabaseDependency,
+    _: _ReadPermission,
+    olt_id: _OLT_ID,
+    page: utilities.PageQueryParameter = 1,
+    limit: utilities.LimitQueryParameter = 10,
+    sort_by: utilities.SortByQueryParameter[utilities.SortDatacomSlotsBy] = "id",
+    sort_order: utilities.SortOrderQueryParameter = "asc",
+    model: Annotated[str | None, Query(description="Partial filter by model.")] = None,
+    role: Annotated[str | None, Query(description="Partial filter by role.")] = None,
+    status: Annotated[
+        str | None, Query(description="Partial filter by status.")
+    ] = None,
+    firmware_version: Annotated[
+        str | None, Query(description="Partial filter by firmware version.")
+    ] = None,
+) -> schemas.ListOutSchema[schemas.DatacomSlotOutSchema]:
+    """
+    Retrieve a paginated list of slots from a Datacom OLT, optionally filtered and sorted.
+
+    Queries platform slots on the specified OLT and supports case-insensitive partial matching on `model`, `role`, `status`, and `firmware_version`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    """
+    item_count, slots = await services.get_datacom_slots(
+        db=db,
+        olt_id=olt_id,
+        page=page,
+        limit=limit,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        model=model,
+        role=role,
+        status=status,
+        firmware_version=firmware_version,
+    )
+    return schemas.ListOutSchema[schemas.DatacomSlotOutSchema](
+        data=slots,
+        meta=schemas.MetaOutSchema(page=page, limit=limit, item_count=item_count),
+    )
 
 
 @datacom_router.get(
@@ -29,40 +68,24 @@ async def get_pons(
     slot: Annotated[int, Query(ge=1, description="Slot of the OLT.")] = 1,
     page: utilities.PageQueryParameter = 1,
     limit: utilities.LimitQueryParameter = 10,
-    sort_by: utilities.SortByQueryParameter[utilities.SortDatacomPONsBy] = "interface",
+    sort_by: utilities.SortByQueryParameter[utilities.SortDatacomPONsBy] = "id",
     sort_order: utilities.SortOrderQueryParameter = "asc",
-    interface: Annotated[
-        str | None,
-        Query(description="Partial filter by interface.", examples=["1/1/1"]),
-    ] = None,
     ds_fec: Annotated[
-        str | None,
-        Query(description="Partial filter by DS FEC.", examples=["Enabled"]),
+        str | None, Query(description="Partial filter by DS FEC.")
     ] = None,
     us_fec: Annotated[
-        str | None,
-        Query(description="Partial filter by US FEC.", examples=["Enabled"]),
+        str | None, Query(description="Partial filter by US FEC.")
     ] = None,
-    admin: Annotated[
-        str | None,
-        Query(description="Partial filter by admin.", examples=["Enabled"]),
-    ] = None,
-    link: Annotated[
-        str | None,
-        Query(description="Partial filter by link.", examples=["Up"]),
-    ] = None,
+    admin: Annotated[str | None, Query(description="Partial filter by admin.")] = None,
+    link: Annotated[str | None, Query(description="Partial filter by link.")] = None,
     transceiver_type: Annotated[
-        str | None,
-        Query(
-            description="Partial filter by transceiver type.",
-            examples=["taclink-datacom-custom"],
-        ),
+        str | None, Query(description="Partial filter by transceiver type.")
     ] = None,
 ) -> schemas.ListOutSchema[schemas.DatacomPONOutSchema]:
     """
     Retrieve a paginated list of PONs from a Datacom OLT, optionally filtered and sorted.
 
-    Queries PON ports on the specified slot and supports case-insensitive partial matching on `interface`, `ds_fec`, `us_fec`, `admin`, `link`, and `transceiver_type`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `interface` in ascending numeric order, with null `transceiver_type` values placed last), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Queries PON ports on the specified slot and supports case-insensitive partial matching on `ds_fec`, `us_fec`, `admin`, `link`, and `transceiver_type`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order, with null `transceiver_type` values placed last), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
     item_count, pons = await services.get_datacom_pons(
         db=db,
@@ -72,7 +95,6 @@ async def get_pons(
         limit=limit,
         sort_by=sort_by,
         sort_order=sort_order,
-        interface=interface,
         ds_fec=ds_fec,
         us_fec=us_fec,
         admin=admin,

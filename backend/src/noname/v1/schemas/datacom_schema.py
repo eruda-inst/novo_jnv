@@ -1,31 +1,39 @@
 import datetime as dt
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, Field, NonNegativeInt, field_serializer
+from pydantic import BaseModel, Field, NonNegativeInt, PositiveInt, field_serializer
 
 from noname.v1 import config
 
 
-class DatacomPONOutSchema(BaseModel):
-    interface: str = Field(
-        description="Interface identifier of the PON port.",
-        examples=["1/1/1"],
+class DatacomSlotOutSchema(BaseModel):
+    id: PositiveInt = Field(description="ID of the slot.", examples=[1])
+    model: str = Field(
+        description="Product model of the slot.", examples=["1GPON+1GX+1GT+1XS"]
     )
+    role: str = Field(description="Operational role of the slot.", examples=["Active"])
+    status: str = Field(
+        description="Operational status of the slot.", examples=["Ready"]
+    )
+    firmware_version: str = Field(
+        description="Firmware version running on the slot.",
+        examples=["1.2.3-456-7-abcdef01234"],
+    )
+
+
+class DatacomPONOutSchema(BaseModel):
+    id: PositiveInt = Field(description="ID of the PON.", examples=[1])
     ds_fec: str = Field(
-        description="Downstream FEC status of the PON port.",
-        examples=["Enabled"],
+        description="Downstream FEC status of the PON port.", examples=["Enabled"]
     )
     us_fec: str = Field(
-        description="Upstream FEC status of the PON port.",
-        examples=["Enabled"],
+        description="Upstream FEC status of the PON port.", examples=["Enabled"]
     )
     admin: str = Field(
-        description="Administrative status of the PON port.",
-        examples=["Enabled"],
+        description="Administrative status of the PON port.", examples=["Enabled"]
     )
     link: str = Field(
-        description="Operational link status of the PON port.",
-        examples=["Up"],
+        description="Operational link status of the PON port.", examples=["Up"]
     )
     transceiver_type: str | None = Field(
         default=None,
