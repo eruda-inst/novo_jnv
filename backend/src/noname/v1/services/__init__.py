@@ -11,6 +11,7 @@ from .datacom_service import (
     get_datacom_pons,
     get_datacom_slots,
 )
+from .fiberhome_service import get_fiberhome_onus
 
 __all__ = [
     "delete_expired_access_tokens",
@@ -19,6 +20,7 @@ __all__ = [
     "get_datacom_onus",
     "get_datacom_pons",
     "get_datacom_slots",
+    "get_fiberhome_onus",
     "login",
     "logout",
     "refresh",

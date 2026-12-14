@@ -1,8 +1,15 @@
+import re
 from collections.abc import Sequence
+from typing import Final
 
 from fastapi import HTTPException, status
+from pydantic import NonNegativeInt, PositiveInt
 
-from noname.v1 import clients, models, schemas, utilities
+from noname.v1 import clients, cruds, models, schemas, utilities
+
+_ONU_RE: Final[re.Pattern[str]] = re.compile(
+    r"\d+\s+\d+\s+\d+\s+\S+\s+\w\s+\d+\s+\w+\s+\S+"
+)
 
 
 def _build_telnet_client(olt: models.OLTModel) -> clients.TelnetClient:
@@ -68,3 +75,167 @@ async def _run_commands(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"{type(exc).__name__}: {exc}",
         ) from exc
+
+
+def _sort_fiberhome_onus(
+    onus: list[schemas.FiberHomeONUOutSchema],
+    sort_by: utilities.SortFiberHomeONUsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.FiberHomeONUOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "id":
+        return sorted(onus, key=lambda onu: onu.id, reverse=is_desc)
+
+    if sort_by == "onu_type":
+        return sorted(onus, key=lambda onu: (onu.onu_type, onu.id), reverse=is_desc)
+
+    if sort_by == "st":
+        return sorted(onus, key=lambda onu: (onu.st, onu.id), reverse=is_desc)
+
+    if sort_by == "lic":
+        return sorted(onus, key=lambda onu: (onu.lic, onu.id), reverse=is_desc)
+
+    if sort_by == "ost":
+        return sorted(onus, key=lambda onu: (onu.ost, onu.id), reverse=is_desc)
+
+    if sort_by == "phy_id":
+        with_phy_id = sorted(
+            (onu for onu in onus if onu.phy_id is not None),
+            key=lambda onu: ((onu.phy_id or "").lower(), onu.id),
+            reverse=is_desc,
+        )
+        without_phy_id = sorted(
+            (onu for onu in onus if onu.phy_id is None),
+            key=lambda onu: onu.id,
+            reverse=is_desc,
+        )
+        return with_phy_id + without_phy_id
+
+    if sort_by == "logic_id":
+        with_logic_id = sorted(
+            (onu for onu in onus if onu.logic_id is not None),
+            key=lambda onu: ((onu.logic_id or "").lower(), onu.id),
+            reverse=is_desc,
+        )
+        without_logic_id = sorted(
+            (onu for onu in onus if onu.logic_id is None),
+            key=lambda onu: onu.id,
+            reverse=is_desc,
+        )
+        return with_logic_id + without_logic_id
+
+    with_logic_pwd = sorted(
+        (onu for onu in onus if onu.logic_pwd is not None),
+        key=lambda onu: ((onu.logic_pwd or "").lower(), onu.id),
+        reverse=is_desc,
+    )
+    without_logic_pwd = sorted(
+        (onu for onu in onus if onu.logic_pwd is None),
+        key=lambda onu: onu.id,
+        reverse=is_desc,
+    )
+
+    return with_logic_pwd + without_logic_pwd
+
+
+async def get_fiberhome_onus(
+    db: utilities.DatabaseDependency,
+    olt_id: PositiveInt,
+    slot: PositiveInt,
+    pon: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortFiberHomeONUsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    onu_type: str | None,
+    st: str | None,
+    lic: PositiveInt | None,
+    ost: str | None,
+    phy_id: str | None,
+    phy_pwd: str | None,
+    logic_id: str | None,
+    logic_pwd: str | None,
+) -> tuple[NonNegativeInt, list[schemas.FiberHomeONUOutSchema]]:
+    olt = await cruds.get_olt_by(db=db, id=olt_id)
+    command = f"show authorization slot {slot} pon {pon}"
+    output = await _run_command(command=command, directory="onu", olt=olt)
+
+    onus: list[schemas.FiberHomeONUOutSchema] = []
+    for raw_lines in output.splitlines():
+        line = raw_lines.strip()
+
+        if line:
+            match = _ONU_RE.search(line)
+            if match is None:
+                continue
+
+            onu = match.group()
+            parts = onu.split()
+
+            onus.append(
+                schemas.FiberHomeONUOutSchema(
+                    slot_number=int(parts[0]),
+                    pon_number=int(parts[1]),
+                    id=int(parts[2]),
+                    onu_type=parts[3],
+                    st=parts[4],
+                    lic=int(parts[5]),
+                    ost=parts[6],
+                    phy_id=parts[7],
+                    phy_pwd=parts[8] if len(parts) >= 9 else None,
+                    logic_id=parts[9] if len(parts) >= 10 else None,
+                    logic_pwd=parts[10] if len(parts) >= 11 else None,
+                )
+            )
+
+    if onu_type is not None and onu_type.strip():
+        onu_type_filter = onu_type.strip().lower()
+        onus = [onu for onu in onus if onu_type_filter in onu.onu_type.lower()]
+
+    if st is not None and st.strip():
+        st_filter = st.strip().lower()
+        onus = [onu for onu in onus if st_filter in onu.st.lower()]
+
+    if lic is not None:
+        onus = [onu for onu in onus if lic == onu.lic]
+
+    if ost is not None and ost.strip():
+        ost_filter = ost.strip().lower()
+        onus = [onu for onu in onus if ost_filter in onu.ost.lower()]
+
+    if phy_id is not None and phy_id.strip():
+        onu_phy_id_filter = phy_id.strip().lower()
+        onus = [onu for onu in onus if onu_phy_id_filter in onu.phy_id.lower()]
+
+    if phy_pwd is not None and phy_pwd.strip():
+        phy_pwd_filter = phy_pwd.strip().lower()
+        onus = [
+            onu
+            for onu in onus
+            if onu.phy_pwd is not None and phy_pwd_filter in onu.phy_pwd.lower()
+        ]
+
+    if logic_id is not None and logic_id.strip():
+        logic_id_filter = logic_id.strip().lower()
+        onus = [
+            onu
+            for onu in onus
+            if onu.logic_id is not None and logic_id_filter in onu.logic_id.lower()
+        ]
+
+    if logic_pwd is not None and logic_pwd.strip():
+        logic_pwd_filter = logic_pwd.strip().lower()
+        onus = [
+            onu
+            for onu in onus
+            if onu.logic_pwd is not None and logic_pwd_filter in onu.logic_pwd.lower()
+        ]
+
+    onus = _sort_fiberhome_onus(onus=onus, sort_by=sort_by, sort_order=sort_order)
+
+    item_count = len(onus)
+    offset = (page - 1) * limit
+    paginated_onus = onus[offset : offset + limit]
+
+    return item_count, paginated_onus

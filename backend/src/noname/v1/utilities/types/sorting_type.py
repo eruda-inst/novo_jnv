@@ -39,3 +39,7 @@ type SortDatacomSlotsBy = Literal["id", "model", "role", "status", "firmware_ver
 
 
 type SortDatacomAlarmsBy = Literal["name", "time", "unstable", "severity"]
+
+type SortFiberHomeONUsBy = Literal[
+    "id", "onu_type", "st", "lic", "ost", "phy_id", "phy_pwd", "logic_id", "logic_pwd"
+]
