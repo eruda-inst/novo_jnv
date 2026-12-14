@@ -7,11 +7,9 @@ from noname.v1 import dependencies, schemas, services, utilities
 
 datacom_router = APIRouter(prefix="/datacom", tags=["Datacom"])
 
-type _OLT_ID = Annotated[int, Query(ge=1, description="ID of the OLT.")]
 type _ReadPermission = Annotated[
     None, Depends(dependencies.has_permission("datacom:ver"))
 ]
-type _PON = Annotated[int, Query(ge=1, description="PON number.")]
 
 
 @datacom_router.get(
@@ -21,7 +19,7 @@ type _PON = Annotated[int, Query(ge=1, description="PON number.")]
 async def get_slots(
     db: utilities.DatabaseDependency,
     _: _ReadPermission,
-    olt_id: _OLT_ID,
+    olt_id: utilities.OLT_IDQueryParameter,
     page: utilities.PageQueryParameter = 1,
     limit: utilities.LimitQueryParameter = 10,
     sort_by: utilities.SortByQueryParameter[utilities.SortDatacomSlotsBy] = "id",
@@ -65,8 +63,8 @@ async def get_slots(
 async def get_pons(
     db: utilities.DatabaseDependency,
     _: _ReadPermission,
-    olt_id: _OLT_ID,
-    slot: Annotated[int, Query(ge=1, description="Slot of the OLT.")] = 1,
+    olt_id: utilities.OLT_IDQueryParameter,
+    slot: utilities.SlotQueryParameter,
     page: utilities.PageQueryParameter = 1,
     limit: utilities.LimitQueryParameter = 10,
     sort_by: utilities.SortByQueryParameter[utilities.SortDatacomPONsBy] = "id",
@@ -114,44 +112,42 @@ async def get_pons(
 )
 async def get_onus(
     db: utilities.DatabaseDependency,
-    _: _ReadPermission,
-    olt_id: _OLT_ID,
-    pon: _PON,
+    # _: _ReadPermission,
+    olt_id: utilities.OLT_IDQueryParameter,
+    slot: utilities.SlotQueryParameter,
+    pon: utilities.PONQueryParameter,
     page: utilities.PageQueryParameter = 1,
     limit: utilities.LimitQueryParameter = 10,
     sort_by: utilities.SortByQueryParameter[utilities.SortDatacomONUsBy] = "id",
     sort_order: utilities.SortOrderQueryParameter = "asc",
     serial: Annotated[
-        str | None,
-        Query(
-            description="Partial filter by serial number.",
-            examples=["ABCDEF123456"],
-        ),
+        str | None, Query(description="Partial filter by serial number.")
     ] = None,
-    ost: Annotated[
-        str | None,
-        Query(description="Partial filter by OST.", examples=["Up"]),
+    oper_state: Annotated[
+        str | None, Query(description="Partial filter by operational state.")
     ] = None,
-    name: Annotated[
-        str | None,
-        Query(description="Partial filter by name.", examples=["nameoftheonu"]),
+    software_download_state: Annotated[
+        str | None, Query(description="Partial filter by software download state.")
     ] = None,
+    name: Annotated[str | None, Query(description="Partial filter by name.")] = None,
 ) -> schemas.ListOutSchema[schemas.DatacomONUOutSchema]:
     """
     Retrieve a paginated list of ONUs from a Datacom OLT, optionally filtered and sorted.
 
-    Queries ONUs on the specified PON port and supports case-insensitive partial matching on `serial`, `ost`, and `name`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order, with null `name` values placed last), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Queries ONUs on the specified slot and PON port and supports case-insensitive partial matching on `serial`, `oper_state`, `software_download_state`, and `name`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order, with null `software_download_state` and `name` values placed last), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
     item_count, onus = await services.get_datacom_onus(
         db=db,
         olt_id=olt_id,
+        slot=slot,
         pon=pon,
         page=page,
         limit=limit,
         sort_by=sort_by,
         sort_order=sort_order,
         serial=serial,
-        ost=ost,
+        oper_state=oper_state,
+        software_download_state=software_download_state,
         name=name,
     )
     return schemas.ListOutSchema[schemas.DatacomONUOutSchema](
@@ -166,39 +162,31 @@ async def get_onus(
 )
 async def get_alarms(
     db: utilities.DatabaseDependency,
-    # _: _ReadPermission,
-    olt_id: _OLT_ID,
-    pon: _PON,
+    _: _ReadPermission,
+    olt_id: utilities.OLT_IDQueryParameter,
+    slot: utilities.SlotQueryParameter,
+    pon: utilities.PONQueryParameter,
     onu: Annotated[int | None, Query(ge=0, description="ONU number.")] = None,
     page: utilities.PageQueryParameter = 1,
     limit: utilities.LimitQueryParameter = 10,
     sort_by: utilities.SortByQueryParameter[utilities.SortDatacomAlarmsBy] = "time",
     sort_order: utilities.SortOrderQueryParameter = "desc",
     name: Annotated[
-        str | None,
-        Query(description="Partial filter by alarm name.", examples=["GPON_LOSi"]),
+        str | None, Query(description="Partial filter by alarm name.")
     ] = None,
     severity: Annotated[
-        str | None,
-        Query(description="Partial filter by severity.", examples=["CRITICAL"]),
+        str | None, Query(description="Partial filter by severity.")
     ] = None,
     unstable: Annotated[
-        bool | None,
-        Query(description="Exact filter by unstable state.", examples=[False]),
+        bool | None, Query(description="Exact filter by unstable state.")
     ] = None,
     start_time: Annotated[
         dt.datetime | None,
-        Query(
-            description="Filter alarms raised at or after this UTC timestamp.",
-            examples=["2024-01-15T00:00:00Z"],
-        ),
+        Query(description="Filter alarms raised at or after this UTC timestamp."),
     ] = None,
     end_time: Annotated[
         dt.datetime | None,
-        Query(
-            description="Filter alarms raised at or before this UTC timestamp.",
-            examples=["2024-01-15T23:59:59Z"],
-        ),
+        Query(description="Filter alarms raised at or before this UTC timestamp."),
     ] = None,
 ) -> schemas.ListOutSchema[schemas.DatacomAlarmOutSchema]:
     """
@@ -209,6 +197,7 @@ async def get_alarms(
     item_count, alarms = await services.get_datacom_alarms(
         db=db,
         olt_id=olt_id,
+        slot=slot,
         pon=pon,
         onu=onu,
         page=page,

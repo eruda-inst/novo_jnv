@@ -3,10 +3,10 @@ from pydantic import BaseModel, Field, PositiveInt
 
 class FiberHomeONUOutSchema(BaseModel):
     id: PositiveInt = Field(description="ID of the ONU.", examples=[1])
-    slot_number: PositiveInt = Field(
+    slot: PositiveInt = Field(
         description="Slot number where the ONU is connected.", examples=[12]
     )
-    pon_number: PositiveInt = Field(
+    pon: PositiveInt = Field(
         description="PON port number where the ONU is connected.", examples=[123]
     )
     onu_type: str = Field(

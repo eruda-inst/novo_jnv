@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from noname.v1 import clients, cruds, models, schemas, utilities
 
 _ONU_RE: Final[re.Pattern[str]] = re.compile(
-    r"\d+/\d+/\d+\s+\d+\s+\w{12}\s+(Up|Down)\s+\w+\s{0,}\S{0,}"
+    r"\d+/\d+/\d+\s+\d+\s+\w{12}\s+(Up|Down)\s+\S+\s{0,}\S{0,}"
 )
 _SLOT_RE: Final[re.Pattern[str]] = re.compile(r"\d+/\d+\s+\S+\s+\w+\s+\w+\s+\S+")
 _PON_RE: Final[re.Pattern[str]] = re.compile(
@@ -157,24 +157,41 @@ def _sort_datacom_onus(
     if sort_by == "id":
         return sorted(onus, key=lambda onu: onu.id, reverse=is_desc)
 
-    if sort_by == "name":
-        with_name = sorted(
-            (onu for onu in onus if onu.name is not None),
-            key=lambda onu: ((onu.name or "").lower(), onu.id),
+    if sort_by == "serial":
+        return sorted(
+            onus, key=lambda onu: (onu.serial.lower(), onu.id), reverse=is_desc
+        )
+
+    if sort_by == "oper_state":
+        return sorted(
+            onus, key=lambda onu: (onu.oper_state.lower(), onu.id), reverse=is_desc
+        )
+
+    if sort_by == "software_download_state":
+        with_software_download_state = sorted(
+            (onu for onu in onus if onu.software_download_state is not None),
+            key=lambda onu: ((onu.software_download_state or "").lower(), onu.id),
             reverse=is_desc,
         )
-        without_name = sorted(
-            (onu for onu in onus if onu.name is None),
+        without_software_download_state = sorted(
+            (onu for onu in onus if onu.software_download_state is None),
             key=lambda onu: onu.id,
             reverse=is_desc,
         )
-        return with_name + without_name
+        return with_software_download_state + without_software_download_state
 
-    return sorted(
-        onus,
-        key=lambda onu: (getattr(onu, sort_by).lower(), onu.id),
+    with_name = sorted(
+        (onu for onu in onus if onu.name is not None),
+        key=lambda onu: ((onu.name or "").lower(), onu.id),
         reverse=is_desc,
     )
+    without_name = sorted(
+        (onu for onu in onus if onu.name is None),
+        key=lambda onu: onu.id,
+        reverse=is_desc,
+    )
+
+    return with_name + without_name
 
 
 def _sort_datacom_alarms(
@@ -316,7 +333,7 @@ async def get_datacom_pons(
 
         pons.append(
             schemas.DatacomPONOutSchema(
-                slot_number=int(parts[0].split("/")[1]),
+                slot=int(parts[0].split("/")[1]),
                 id=int(parts[0].split("/")[2]),
                 ds_fec=parts[1],
                 us_fec=parts[2],
@@ -363,17 +380,19 @@ async def get_datacom_pons(
 async def get_datacom_onus(
     db: AsyncSession,
     olt_id: PositiveInt,
+    slot: PositiveInt,
     pon: PositiveInt,
     page: PositiveInt,
     limit: PositiveInt,
     sort_by: utilities.SortDatacomONUsBy,
     sort_order: utilities.SortOrderQueryParameter,
     serial: str | None = None,
-    ost: str | None = None,
+    oper_state: str | None = None,
+    software_download_state: str | None = None,
     name: str | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.DatacomONUOutSchema]]:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
-    command = f"show interface gpon 1/1/{pon} onu | nomore"
+    command = f"show interface gpon 1/{slot}/{pon} onu | nomore"
     output = await _run_command(olt=olt, command=command)
 
     onus: list[schemas.DatacomONUOutSchema] = []
@@ -392,9 +411,14 @@ async def get_datacom_onus(
 
         onus.append(
             schemas.DatacomONUOutSchema(
+                slot=int(parts[0].split("/")[1]),
+                pon=int(parts[0].split("/")[2]),
                 id=int(parts[1]),
                 serial=parts[2],
-                ost=parts[3],
+                oper_state=parts[3],
+                software_download_state=(
+                    None if parts[4].lower() == "none" else parts[4]
+                ),
                 name=parts[5] if len(parts) >= 6 else None,
             )
         )
@@ -403,9 +427,18 @@ async def get_datacom_onus(
         serial_filter = serial.strip().lower()
         onus = [onu for onu in onus if serial_filter in onu.serial.lower()]
 
-    if ost is not None and ost.strip():
-        ost_filter = ost.strip().lower()
-        onus = [onu for onu in onus if ost_filter in onu.ost.lower()]
+    if oper_state is not None and oper_state.strip():
+        oper_state_filter = oper_state.strip().lower()
+        onus = [onu for onu in onus if oper_state_filter in onu.oper_state.lower()]
+
+    if software_download_state is not None and software_download_state.strip():
+        software_download_state_filter = software_download_state.strip().lower()
+        onus = [
+            onu
+            for onu in onus
+            if onu.software_download_state is not None
+            and software_download_state_filter in onu.software_download_state.lower()
+        ]
 
     if name is not None and name.strip():
         name_filter = name.strip().lower()
@@ -427,6 +460,7 @@ async def get_datacom_onus(
 async def get_datacom_alarms(
     db: AsyncSession,
     olt_id: PositiveInt,
+    slot: PositiveInt,
     pon: PositiveInt,
     page: PositiveInt,
     limit: PositiveInt,
@@ -442,9 +476,9 @@ async def get_datacom_alarms(
     olt = await cruds.get_olt_by(db=db, id=olt_id)
 
     if onu is not None:
-        command = f'show alarm | include "gpon-1/1/{pon}/{onu} " | nomore | tab'
+        command = f'show alarm | include "gpon-1/{slot}/{pon}/{onu} " | nomore | tab'
     else:
-        command = f"show alarm | include 1/1/{pon}/ | nomore | tab"
+        command = f"show alarm | include 1/{slot}/{pon}/ | nomore | tab"
 
     output = await _run_command(olt=olt, command=command)
 
@@ -467,13 +501,13 @@ async def get_datacom_alarms(
         info = None
         time = None
         unstable_ = None
-        severity_ = None
+        severity = None
 
         if len(parts) >= 1:
             type_ = parts[0]
 
         if len(parts) >= 2:
-            severity_ = parts[-1]
+            severity = parts[-1]
 
         if len(parts) >= 3:
             name_ = parts[2]
@@ -499,7 +533,7 @@ async def get_datacom_alarms(
             or info is None
             or time_utc is None
             or unstable_ is None
-            or severity_ is None
+            or severity is None
         ):
             continue
 
@@ -511,7 +545,7 @@ async def get_datacom_alarms(
                 info=info,
                 time=time_utc,
                 unstable=unstable_,
-                severity=severity_,
+                severity=severity,
             )
         )
 

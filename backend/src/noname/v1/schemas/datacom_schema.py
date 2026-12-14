@@ -23,7 +23,7 @@ class DatacomSlotOutSchema(BaseModel):
 
 class DatacomPONOutSchema(BaseModel):
     id: PositiveInt = Field(description="ID of the PON.", examples=[1])
-    slot_number: PositiveInt = Field(
+    slot: PositiveInt = Field(
         description="Slot number where the PON is connected.", examples=[12]
     )
     ds_fec: str = Field(
@@ -47,13 +47,26 @@ class DatacomPONOutSchema(BaseModel):
 
 class DatacomONUOutSchema(BaseModel):
     id: NonNegativeInt = Field(description="ID of the ONU.", examples=[1])
+    slot: PositiveInt = Field(
+        description="Slot number where the ONU is connected.", examples=[12]
+    )
+    pon: PositiveInt = Field(
+        description="PON port number where the ONU is connected.", examples=[123]
+    )
     serial: str = Field(
         min_length=12,
         max_length=12,
         description="Serial number of the ONU.",
         examples=["ABCDEF123456"],
     )
-    ost: str = Field(description="OST of the ONU.", examples=["Up"])
+    oper_state: str = Field(
+        description="Operational state of the ONU.", examples=["Up"]
+    )
+    software_download_state: str | None = Field(
+        default=None,
+        description="Software download state of the ONU.",
+        examples=["abcdefgb"],
+    )
     name: str | None = Field(
         default=None, description="Name of the ONU.", examples=["nameoftheonu"]
     )

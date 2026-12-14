@@ -177,8 +177,8 @@ async def get_fiberhome_onus(
 
             onus.append(
                 schemas.FiberHomeONUOutSchema(
-                    slot_number=int(parts[0]),
-                    pon_number=int(parts[1]),
+                    slot=int(parts[0]),
+                    pon=int(parts[1]),
                     id=int(parts[2]),
                     onu_type=parts[3],
                     st=parts[4],
