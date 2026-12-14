@@ -28,14 +28,15 @@ type SortOLTsBy = Literal[
     "updated_at",
 ]
 
-type SortDatacomONUsBy = Literal["id", "serial", "ost", "name"]
+
+type SortDatacomSlotsBy = Literal["id", "model", "role", "status", "firmware_version"]
 
 
 type SortDatacomPONsBy = Literal[
     "id", "ds_fec", "us_fec", "admin", "link", "transceiver_type"
 ]
 
-type SortDatacomSlotsBy = Literal["id", "model", "role", "status", "firmware_version"]
+type SortDatacomONUsBy = Literal["id", "serial", "ost", "name"]
 
 
 type SortDatacomAlarmsBy = Literal["name", "time", "unstable", "severity"]

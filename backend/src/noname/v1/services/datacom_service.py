@@ -73,64 +73,6 @@ async def _run_command(olt: models.OLTModel, command: str) -> str:
         ) from exc
 
 
-def _sort_datacom_onus(
-    onus: list[schemas.DatacomONUOutSchema],
-    sort_by: utilities.SortDatacomONUsBy,
-    sort_order: utilities.SortOrderQueryParameter,
-) -> list[schemas.DatacomONUOutSchema]:
-    is_desc = sort_order == "desc"
-
-    if sort_by == "id":
-        return sorted(onus, key=lambda onu: onu.id, reverse=is_desc)
-
-    if sort_by == "name":
-        with_name = sorted(
-            (onu for onu in onus if onu.name is not None),
-            key=lambda onu: ((onu.name or "").lower(), onu.id),
-            reverse=is_desc,
-        )
-        without_name = sorted(
-            (onu for onu in onus if onu.name is None),
-            key=lambda onu: onu.id,
-            reverse=is_desc,
-        )
-        return with_name + without_name
-
-    return sorted(
-        onus,
-        key=lambda onu: (getattr(onu, sort_by).lower(), onu.id),
-        reverse=is_desc,
-    )
-
-
-def _sort_datacom_pons(
-    pons: list[schemas.DatacomPONOutSchema],
-    sort_by: utilities.SortDatacomPONsBy,
-    sort_order: utilities.SortOrderQueryParameter,
-) -> list[schemas.DatacomPONOutSchema]:
-    is_desc = sort_order == "desc"
-
-    if sort_by == "id":
-        return sorted(pons, key=lambda pon: pon.id, reverse=is_desc)
-
-    if sort_by == "transceiver_type":
-        with_transceiver = sorted(
-            (pon for pon in pons if pon.transceiver_type is not None),
-            key=lambda pon: ((pon.transceiver_type or "").lower(), pon.id),
-            reverse=is_desc,
-        )
-        without_transceiver = sorted(
-            (pon for pon in pons if pon.transceiver_type is None),
-            key=lambda pon: pon.id,
-            reverse=is_desc,
-        )
-        return with_transceiver + without_transceiver
-
-    return sorted(
-        pons, key=lambda pon: (getattr(pon, sort_by).lower(), pon.id), reverse=is_desc
-    )
-
-
 def _sort_datacom_slots(
     slots: list[schemas.DatacomSlotOutSchema],
     sort_by: utilities.SortDatacomSlotsBy,
@@ -159,6 +101,78 @@ def _sort_datacom_slots(
     return sorted(
         slots,
         key=lambda slot: (slot.firmware_version.lower(), slot.id),
+        reverse=is_desc,
+    )
+
+
+def _sort_datacom_pons(
+    pons: list[schemas.DatacomPONOutSchema],
+    sort_by: utilities.SortDatacomPONsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.DatacomPONOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "id":
+        return sorted(pons, key=lambda pon: pon.id, reverse=is_desc)
+
+    if sort_by == "ds_fec":
+        return sorted(
+            pons, key=lambda pon: (pon.ds_fec.lower(), pon.id), reverse=is_desc
+        )
+
+    if sort_by == "us_fec":
+        return sorted(
+            pons, key=lambda pon: (pon.us_fec.lower(), pon.id), reverse=is_desc
+        )
+
+    if sort_by == "admin":
+        return sorted(
+            pons, key=lambda pon: (pon.admin.lower(), pon.id), reverse=is_desc
+        )
+
+    if sort_by == "link":
+        return sorted(pons, key=lambda pon: (pon.link.lower(), pon.id), reverse=is_desc)
+
+    with_transceiver = sorted(
+        (pon for pon in pons if pon.transceiver_type is not None),
+        key=lambda pon: ((pon.transceiver_type or "").lower(), pon.id),
+        reverse=is_desc,
+    )
+    without_transceiver = sorted(
+        (pon for pon in pons if pon.transceiver_type is None),
+        key=lambda pon: pon.id,
+        reverse=is_desc,
+    )
+
+    return with_transceiver + without_transceiver
+
+
+def _sort_datacom_onus(
+    onus: list[schemas.DatacomONUOutSchema],
+    sort_by: utilities.SortDatacomONUsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.DatacomONUOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "id":
+        return sorted(onus, key=lambda onu: onu.id, reverse=is_desc)
+
+    if sort_by == "name":
+        with_name = sorted(
+            (onu for onu in onus if onu.name is not None),
+            key=lambda onu: ((onu.name or "").lower(), onu.id),
+            reverse=is_desc,
+        )
+        without_name = sorted(
+            (onu for onu in onus if onu.name is None),
+            key=lambda onu: onu.id,
+            reverse=is_desc,
+        )
+        return with_name + without_name
+
+    return sorted(
+        onus,
+        key=lambda onu: (getattr(onu, sort_by).lower(), onu.id),
         reverse=is_desc,
     )
 
@@ -302,6 +316,7 @@ async def get_datacom_pons(
 
         pons.append(
             schemas.DatacomPONOutSchema(
+                slot_number=int(parts[0].split("/")[1]),
                 id=int(parts[0].split("/")[2]),
                 ds_fec=parts[1],
                 us_fec=parts[2],

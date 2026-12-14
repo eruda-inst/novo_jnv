@@ -23,6 +23,9 @@ class DatacomSlotOutSchema(BaseModel):
 
 class DatacomPONOutSchema(BaseModel):
     id: PositiveInt = Field(description="ID of the PON.", examples=[1])
+    slot_number: PositiveInt = Field(
+        description="Slot number where the PON is connected.", examples=[12]
+    )
     ds_fec: str = Field(
         description="Downstream FEC status of the PON port.", examples=["Enabled"]
     )
