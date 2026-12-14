@@ -141,9 +141,24 @@ def _sort_datacom_slots(
     if sort_by == "id":
         return sorted(slots, key=lambda slot: slot.id, reverse=is_desc)
 
+    if sort_by == "model":
+        return sorted(
+            slots, key=lambda slot: (slot.model.lower(), slot.id), reverse=is_desc
+        )
+
+    if sort_by == "role":
+        return sorted(
+            slots, key=lambda slot: (slot.role.lower(), slot.id), reverse=is_desc
+        )
+
+    if sort_by == "status":
+        return sorted(
+            slots, key=lambda slot: (slot.status.lower(), slot.id), reverse=is_desc
+        )
+
     return sorted(
         slots,
-        key=lambda slot: (getattr(slot, sort_by).lower(), slot.id),
+        key=lambda slot: (slot.firmware_version.lower(), slot.id),
         reverse=is_desc,
     )
 

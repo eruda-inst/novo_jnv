@@ -88,16 +88,18 @@ def _sort_fiberhome_onus(
         return sorted(onus, key=lambda onu: onu.id, reverse=is_desc)
 
     if sort_by == "onu_type":
-        return sorted(onus, key=lambda onu: (onu.onu_type, onu.id), reverse=is_desc)
+        return sorted(
+            onus, key=lambda onu: (onu.onu_type.lower(), onu.id), reverse=is_desc
+        )
 
     if sort_by == "st":
-        return sorted(onus, key=lambda onu: (onu.st, onu.id), reverse=is_desc)
+        return sorted(onus, key=lambda onu: (onu.st.lower(), onu.id), reverse=is_desc)
 
     if sort_by == "lic":
         return sorted(onus, key=lambda onu: (onu.lic, onu.id), reverse=is_desc)
 
     if sort_by == "ost":
-        return sorted(onus, key=lambda onu: (onu.ost, onu.id), reverse=is_desc)
+        return sorted(onus, key=lambda onu: (onu.ost.lower(), onu.id), reverse=is_desc)
 
     if sort_by == "phy_id":
         with_phy_id = sorted(
