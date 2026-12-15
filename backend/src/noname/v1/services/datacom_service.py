@@ -20,8 +20,8 @@ _INTERFACE_RE: Final[re.Pattern[str]] = re.compile(r"\d+/\d+/\d+")
 _DATACOM_INFO_RE: Final[re.Pattern[str]] = re.compile(
     r"ONU Loss of signal|Signal loss of ONU|Receive dying gasp of ONU|Deactivate failure of ONU|Drift of (?:the )?window of ONU|Loss of GEM channel delineation|Loss of acknowledge with ONU|Loss of PLOAM for ONU|Loss of burst of ONU|Loss of frame of ONU|Loss of OMCC channel|Loss of PLOAM channel|Link mismatch of ONU|Auto provisioning fail|ONU auto provisioning fail|ONU down|The ONU has an internal problem/defect or ONU was disconnected from the PON link|ONU equipment failure|ONU password mismatch|ONU self-test failure|Physical equipment error of ONU|Remote defect indication of ONU|Signal degraded of ONU|Signal fail of ONU|Start-up failure of ONU|Transmission interference warning of ONU"
 )
-_DATACOM_TIME_RE: Final[re.Pattern[str]] = re.compile(
-    r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC[\+-]\d"
+_FULL_DATETIME_RE: Final[re.Pattern[str]] = re.compile(
+    r"(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})\s+UTC([+-])(\d+)"
 )
 
 
@@ -216,17 +216,11 @@ def _sort_datacom_alarms(
         )
 
     if sort_by == "name":
-        with_name = sorted(
-            (alarm for alarm in alarms if alarm.name is not None),
-            key=lambda alarm: ((alarm.name or "").lower(), alarm.id),
+        return sorted(
+            alarms,
+            key=lambda alarm: (alarm.name.lower(), alarm.id),
             reverse=is_desc,
         )
-        without_name = sorted(
-            (alarm for alarm in alarms if alarm.name is None),
-            key=lambda alarm: alarm.id,
-            reverse=is_desc,
-        )
-        return with_name + without_name
 
     return sorted(
         alarms,
@@ -333,7 +327,7 @@ async def get_datacom_pons(
 
         pons.append(
             schemas.DatacomPONOutSchema(
-                slot=int(parts[0].split("/")[1]),
+                slot=slot,
                 id=int(parts[0].split("/")[2]),
                 ds_fec=parts[1],
                 us_fec=parts[2],
@@ -411,8 +405,8 @@ async def get_datacom_onus(
 
         onus.append(
             schemas.DatacomONUOutSchema(
-                slot=int(parts[0].split("/")[1]),
-                pon=int(parts[0].split("/")[2]),
+                slot=slot,
+                pon=pon,
                 id=int(parts[1]),
                 serial=parts[2],
                 oper_state=parts[3],
@@ -494,58 +488,32 @@ async def get_datacom_alarms(
         if match_gpon is None:
             continue
 
-        parts = alarm.split()
-
-        type_ = None
-        name_ = None
-        info = None
-        time = None
-        unstable_ = None
-        severity = None
-
-        if len(parts) >= 1:
-            type_ = parts[0]
-
-        if len(parts) >= 2:
-            severity = parts[-1]
-
-        if len(parts) >= 3:
-            name_ = parts[2]
-            unstable_ = parts[-2].lower() == "true"
-
         match_info = _DATACOM_INFO_RE.search(string=alarm)
-        if match_info is not None:
-            info = match_info.group()
-
-        match_time = _DATACOM_TIME_RE.search(string=alarm)
-        if match_time is not None:
-            time = match_time.group()
-
-        time_normalized = time[:-6] + "+00:00" if time is not None else None
-        time_utc = (
-            dt.datetime.fromisoformat(time_normalized)
-            if time_normalized is not None
-            else None
-        )
-
-        if (
-            type_ is None
-            or info is None
-            or time_utc is None
-            or unstable_ is None
-            or severity is None
-        ):
+        if match_info is None:
             continue
+
+        match_time = _FULL_DATETIME_RE.search(string=alarm)
+        if match_time is None:
+            continue
+
+        info = match_info.group()
+
+        dt_part, sign, offset = match_time.groups()
+        time_iso = f"{dt_part}{sign}{offset.zfill(2)}"
+        time_utc = dt.datetime.fromisoformat(time_iso)
+
+        parts = alarm.split()
 
         alarms.append(
             schemas.DatacomAlarmOutSchema(
                 id=int(match_gpon.group(1)),
-                type=type_,
-                name=name_,
+                slot=slot,
+                pon=pon,
+                name=parts[2],
                 info=info,
                 time=time_utc,
-                unstable=unstable_,
-                severity=severity,
+                unstable=parts[-2].lower() == "true",
+                severity=parts[-1],
             )
         )
 

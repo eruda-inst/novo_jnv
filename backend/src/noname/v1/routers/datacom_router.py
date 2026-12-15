@@ -112,7 +112,7 @@ async def get_pons(
 )
 async def get_onus(
     db: utilities.DatabaseDependency,
-    # _: _ReadPermission,
+    _: _ReadPermission,
     olt_id: utilities.OLT_IDQueryParameter,
     slot: utilities.SlotQueryParameter,
     pon: utilities.PONQueryParameter,
@@ -192,7 +192,7 @@ async def get_alarms(
     """
     Retrieve a paginated list of active alarms from a Datacom OLT, optionally filtered and sorted.
 
-    Queries alarms on the specified PON port and, optionally, filters by a single ONU. Supports case-insensitive partial matching on `name` and `severity`, exact boolean filtering on `unstable`, and inclusive UTC time-range filtering via `start_time` and `end_time`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `time` in descending order, with null `name` values placed last), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Queries alarms on the specified slot and PON port and, optionally, filters by a single ONU. Supports case-insensitive partial matching on `name` and `severity`, exact boolean filtering on `unstable`, and inclusive UTC time-range filtering via `start_time` and `end_time`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `time` in descending order), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
     item_count, alarms = await services.get_datacom_alarms(
         db=db,
