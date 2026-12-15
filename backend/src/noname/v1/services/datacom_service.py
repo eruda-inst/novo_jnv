@@ -9,14 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from noname.v1 import clients, cruds, models, schemas, utilities
 
 _ONU_RE: Final[re.Pattern[str]] = re.compile(
-    r"\d+/\d+/\d+\s+\d+\s+\w{12}\s+(Up|Down)\s+\S+\s{0,}\S{0,}"
+    r"\d+/\d+/\d+\s+\d+\s+\w+\s+\w+\s+\S+\s{0,}\S{0,}"
 )
 _SLOT_RE: Final[re.Pattern[str]] = re.compile(r"\d+/\d+\s+\S+\s+\w+\s+\w+\s+\S+")
 _PON_RE: Final[re.Pattern[str]] = re.compile(
-    r"\d+/\d+/\d+\s+\w+\s+\w+\s+\w+\s+\w+\s+\w+[-/]?\w+[-/]?\w{0,}[-/]?\w{0,}"
+    r"\d+/\d+/\d+\s+\w+\s+\w+\s+\w+\s+\w+\s+\S+"
 )
-_GPON_RE: Final[re.Pattern[str]] = re.compile(r"gpon-\d+/\d+/\d+/(\d+)")
-_INTERFACE_RE: Final[re.Pattern[str]] = re.compile(r"\d+/\d+/\d+")
 _DATACOM_INFO_RE: Final[re.Pattern[str]] = re.compile(
     r"ONU Loss of signal|Signal loss of ONU|Receive dying gasp of ONU|Deactivate failure of ONU|Drift of (?:the )?window of ONU|Loss of GEM channel delineation|Loss of acknowledge with ONU|Loss of PLOAM for ONU|Loss of burst of ONU|Loss of frame of ONU|Loss of OMCC channel|Loss of PLOAM channel|Link mismatch of ONU|Auto provisioning fail|ONU auto provisioning fail|ONU down|The ONU has an internal problem/defect or ONU was disconnected from the PON link|ONU equipment failure|ONU password mismatch|ONU self-test failure|Physical equipment error of ONU|Remote defect indication of ONU|Signal degraded of ONU|Signal fail of ONU|Start-up failure of ONU|Transmission interference warning of ONU"
 )
@@ -484,10 +482,6 @@ async def get_datacom_alarms(
         if not alarm:
             continue
 
-        match_gpon = _GPON_RE.search(string=alarm)
-        if match_gpon is None:
-            continue
-
         match_info = _DATACOM_INFO_RE.search(string=alarm)
         if match_info is None:
             continue
@@ -506,7 +500,7 @@ async def get_datacom_alarms(
 
         alarms.append(
             schemas.DatacomAlarmOutSchema(
-                id=int(match_gpon.group(1)),
+                id=int(parts[1].split("/")[-1]),
                 slot=slot,
                 pon=pon,
                 name=parts[2],
