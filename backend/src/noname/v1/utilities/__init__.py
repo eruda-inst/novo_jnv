@@ -20,6 +20,7 @@ from .types import (
     SortPermissionsBy,
     SortRolesBy,
     SortUsersBy,
+    SortVSOLONUsBy,
     Vendor,
 )
 
@@ -43,5 +44,6 @@ __all__ = [
     "SortPermissionsBy",
     "SortRolesBy",
     "SortUsersBy",
+    "SortVSOLONUsBy",
     "Vendor",
 ]

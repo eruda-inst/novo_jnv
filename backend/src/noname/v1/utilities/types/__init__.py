@@ -9,6 +9,7 @@ from .sorting_type import (
     SortPermissionsBy,
     SortRolesBy,
     SortUsersBy,
+    SortVSOLONUsBy,
 )
 
 __all__ = [
@@ -23,5 +24,6 @@ __all__ = [
     "SortPermissionsBy",
     "SortRolesBy",
     "SortUsersBy",
+    "SortVSOLONUsBy",
     "Vendor",
 ]

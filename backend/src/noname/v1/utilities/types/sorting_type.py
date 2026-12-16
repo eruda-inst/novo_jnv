@@ -45,3 +45,7 @@ type SortDatacomAlarmsBy = Literal["name", "time", "unstable", "severity"]
 type SortFiberHomeONUsBy = Literal[
     "id", "onu_type", "st", "lic", "ost", "phy_id", "phy_pwd", "logic_id", "logic_pwd"
 ]
+
+type SortVSOLONUsBy = Literal[
+    "id", "admin_state", "omcc_state", "phase_state", "channel"
+]
