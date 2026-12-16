@@ -14,6 +14,7 @@ class OLTModel(database.Base):
     port = Column(type_=Integer, default=utilities.Port.SSH, nullable=False, index=True)
     username = Column(type_=String, nullable=False)
     password = Column(type_=String, nullable=False)
+    enable_password = Column(type_=String, nullable=False)
     vendor = Column(type_=String, nullable=False, index=True)
     model = Column(type_=String, index=True)
     name = Column(type_=String)

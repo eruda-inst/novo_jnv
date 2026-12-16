@@ -163,6 +163,7 @@ def upgrade() -> None:
         sa.Column("port", type_=sa.Integer, default="23", nullable=False, index=True),
         sa.Column("username", type_=sa.String, nullable=False),
         sa.Column("password", type_=sa.String, nullable=False),
+        sa.Column("enable_password", type_=sa.String, nullable=False),
         sa.Column("vendor", type_=sa.String, nullable=False, index=True),
         sa.Column("model", type_=sa.String, index=True),
         sa.Column("name", type_=sa.String),

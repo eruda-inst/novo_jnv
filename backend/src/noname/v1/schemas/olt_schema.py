@@ -46,6 +46,11 @@ class OLTInSchema(BaseModel):
         description="Password for authenticating to the OLT management interface.",
         examples=["admin123"],
     )
+    enable_password: str | None = Field(
+        default=None,
+        description="Password for entering privileged (enable) mode on the OLT management interface.",
+        examples=["admin321"],
+    )
     vendor: str = Field(
         description="Manufacturer or vendor of the OLT hardware.",
         examples=["XYZ"],
@@ -76,10 +81,18 @@ class OLTInSchema(BaseModel):
         examples=[True],
     )
 
-    @field_validator("password")
+    @field_validator("password", "enable_password")
     @classmethod
-    def encrypt_password(cls, value: str) -> str:
+    def encrypt_passwords(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
         return get_fernet().encrypt(value.encode()).decode()
+
+    @model_validator(mode="after")
+    def resolve_enable_password(self) -> Self:
+        if self.enable_password is None:
+            self.enable_password = self.password
+        return self
 
     @model_validator(mode="after")
     def resolve_port_from_protocol(self) -> Self:
@@ -189,6 +202,11 @@ class OLTUpdateSchema(BaseModel):
         description="Password for authenticating to the OLT management interface.",
         examples=["admin123"],
     )
+    enable_password: str | None = Field(
+        default=None,
+        description="Password for entering privileged (enable) mode on the OLT management interface.",
+        examples=["admin321"],
+    )
     vendor: str | None = Field(
         default=None,
         description="Manufacturer or vendor of the OLT hardware.",
@@ -220,9 +238,9 @@ class OLTUpdateSchema(BaseModel):
         examples=[True],
     )
 
-    @field_validator("password")
+    @field_validator("password", "enable_password")
     @classmethod
-    def encrypt_password(cls, value: str | None) -> str | None:
+    def encrypt_passwords(cls, value: str | None) -> str | None:
         if value is not None:
             return get_fernet().encrypt(value.encode()).decode()
         return None
