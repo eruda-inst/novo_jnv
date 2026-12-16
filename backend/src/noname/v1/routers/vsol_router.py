@@ -34,11 +34,16 @@ async def get_onus(
     channel: Annotated[
         str | None, Query(description="Partial filter by channel.")
     ] = None,
+    model: Annotated[str | None, Query(description="Partial filter by model.")] = None,
+    profile: Annotated[
+        str | None, Query(description="Partial filter by profile.")
+    ] = None,
+    mode: Annotated[str | None, Query(description="Partial filter by mode.")] = None,
 ) -> schemas.ListOutSchema[schemas.VSOLONUOutSchema]:
     """
     Retrieve a paginated list of ONUs from a V-SOL OLT, optionally filtered and sorted.
 
-    Queries ONUs on the specified PON port and supports case-insensitive partial matching on `admin_state`, `omcc_state`, `phase_state`, and `channel`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Queries ONUs on the specified PON port and supports case-insensitive partial matching on `admin_state`, `omcc_state`, `phase_state`, `channel`, `model`, `profile` and `mode`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
     item_count, onus = await services.get_vsol_onus(
         db=db,
@@ -52,6 +57,9 @@ async def get_onus(
         omcc_state=omcc_state,
         phase_state=phase_state,
         channel=channel,
+        model=model,
+        profile=profile,
+        mode=mode,
     )
     return schemas.ListOutSchema[schemas.VSOLONUOutSchema](
         data=onus,

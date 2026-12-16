@@ -47,5 +47,12 @@ type SortFiberHomeONUsBy = Literal[
 ]
 
 type SortVSOLONUsBy = Literal[
-    "id", "admin_state", "omcc_state", "phase_state", "channel"
+    "id",
+    "admin_state",
+    "omcc_state",
+    "phase_state",
+    "channel",
+    "model",
+    "profile",
+    "mode",
 ]

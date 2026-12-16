@@ -16,3 +16,6 @@ class VSOLONUOutSchema(BaseModel):
         max_length=12,
         examples=["ABCDEFG12345"],
     )
+    model: str = Field(description="Model of the ONU.", examples=["AB123"])
+    profile: str = Field(description="Profile of the ONU.", examples=["default"])
+    mode: str = Field(description="Mode of the ONU.", examples=["sn"])

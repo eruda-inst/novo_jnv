@@ -23,6 +23,7 @@ __all__ = [
     "get_datacom_slots",
     "get_fiberhome_onus",
     "get_vsol_onus",
+    "get_vsol_onus",
     "login",
     "logout",
     "refresh",

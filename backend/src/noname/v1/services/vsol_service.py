@@ -1,3 +1,4 @@
+import asyncio
 import re
 from collections.abc import Sequence
 from typing import Final
@@ -7,8 +8,12 @@ from pydantic import NonNegativeInt, PositiveInt
 
 from noname.v1 import clients, cruds, models, schemas, utilities
 
-_ONU_RE: Final[re.Pattern[str]] = re.compile(
+_VSOL_ONU_STATE_RE: Final[re.Pattern[str]] = re.compile(
     r"(\w+\d+/\d+:\d+)\s+(\w+)\s+(\w+)\s+(\w+)\s+(\S+)"
+)
+
+_VSOL_ONU_INFO_RE: Final[re.Pattern[str]] = re.compile(
+    r"(\w+\d+/\d+:\d+)\s+(\S+)\s+(\w+)\s+(\w+)\s+(\S+)"
 )
 
 
@@ -123,7 +128,22 @@ def _sort_vsol_onus(
             onus, key=lambda onu: (onu.phase_state.lower(), onu.id), reverse=is_desc
         )
 
-    return sorted(onus, key=lambda onu: (onu.channel.lower(), onu.id), reverse=is_desc)
+    if sort_by == "channel":
+        return sorted(
+            onus, key=lambda onu: (onu.channel.lower(), onu.id), reverse=is_desc
+        )
+
+    if sort_by == "model":
+        return sorted(
+            onus, key=lambda onu: (onu.model.lower(), onu.id), reverse=is_desc
+        )
+
+    if sort_by == "profile":
+        return sorted(
+            onus, key=lambda onu: (onu.profile.lower(), onu.id), reverse=is_desc
+        )
+
+    return sorted(onus, key=lambda onu: (onu.mode.lower(), onu.id), reverse=is_desc)
 
 
 async def get_vsol_onus(
@@ -138,33 +158,46 @@ async def get_vsol_onus(
     omcc_state: str | None = None,
     phase_state: str | None = None,
     channel: str | None = None,
+    model: str | None = None,
+    profile: str | None = None,
+    mode: str | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.VSOLONUOutSchema]]:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
-    command = f"show onu state {pon}"
-    output = await _run_command(olt=olt, command=command)
+
+    state_output, info_output = await asyncio.gather(
+        _run_command(olt=olt, command=f"show onu state {pon}"),
+        _run_command(olt=olt, command=f"show onu info {pon}"),
+    )
+
+    state_lines = [
+        line.strip()
+        for line in state_output.splitlines()
+        if _VSOL_ONU_STATE_RE.search(line) is not None
+    ]
+    info_lines = [
+        line.strip()
+        for line in info_output.splitlines()
+        if _VSOL_ONU_INFO_RE.search(line) is not None
+    ]
 
     onus: list[schemas.VSOLONUOutSchema] = []
 
-    for raw_line in output.splitlines():
-        line = raw_line.strip()
+    for state_line, info_line in zip(state_lines, info_lines, strict=True):
+        state_fields = state_line.split()
+        info_fields = info_line.split()
 
-        if line:
-            onu_match = _ONU_RE.search(line)
-            if onu_match is None:
-                continue
-
-            onu = onu_match.group()
-            parts = onu.split()
-
-            onus.append(
-                schemas.VSOLONUOutSchema(
-                    id=int(parts[0].split(":")[1]),
-                    admin_state=parts[1],
-                    omcc_state=parts[2],
-                    phase_state=parts[3],
-                    channel=parts[4],
-                )
+        onus.append(
+            schemas.VSOLONUOutSchema(
+                id=int(state_fields[0].split(":")[1]),
+                admin_state=state_fields[1],
+                omcc_state=state_fields[2],
+                phase_state=state_fields[3],
+                channel=state_fields[4],
+                model=info_fields[1],
+                profile=info_fields[2],
+                mode=info_fields[3],
             )
+        )
 
     if admin_state is not None and admin_state.strip():
         admin_state_filter = admin_state.strip().lower()
@@ -182,10 +215,21 @@ async def get_vsol_onus(
         channel_filter = channel.strip().lower()
         onus = [onu for onu in onus if channel_filter in onu.channel.lower()]
 
-    onus = _sort_vsol_onus(onus=onus, sort_by=sort_by, sort_order=sort_order)
+    if model is not None and model.strip():
+        model_filter = model.strip().lower()
+        onus = [onu for onu in onus if model_filter in onu.model.lower()]
 
-    item_count = len(onus)
+    if profile is not None and profile.strip():
+        profile_filter = profile.strip().lower()
+        onus = [onu for onu in onus if profile_filter in onu.profile.lower()]
+
+    if mode is not None and mode.strip():
+        mode_filter = mode.strip().lower()
+        onus = [onu for onu in onus if mode_filter in onu.mode.lower()]
+
+    onus = _sort_vsol_onus(onus=onus, sort_by=sort_by, sort_order=sort_order)
+    total_count = len(onus)
     offset = (page - 1) * limit
     paginated_onus = onus[offset : offset + limit]
 
-    return item_count, paginated_onus
+    return total_count, paginated_onus
