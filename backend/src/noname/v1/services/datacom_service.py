@@ -12,7 +12,7 @@ _SLOT_RE: Final[re.Pattern[str]] = re.compile(
     r"(\d+/\d+)\s+(\S+)\s+(\w+)\s+(\w+)\s+(\S+)"
 )
 _PON_RE: Final[re.Pattern[str]] = re.compile(
-    r"\d+/\d+/\d+\s+\w+\s+\w+\s+\w+\s+\w+\s+\S+"
+    r"(\d+/\d+/\d+)\s+(\w+)\s+(\w+)\s+(\w+)\s+(\w+)\s+(\S+)"
 )
 _ONU_RE: Final[re.Pattern[str]] = re.compile(
     r"\d+/\d+/\d+\s+\d+\s+\w+\s+\w+\s+\S+\s{0,}\S{0,}"
@@ -303,32 +303,26 @@ async def get_datacom_pons(
     transceiver_type: str | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.DatacomPONOutSchema]]:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
-    command = f"show interface gpon 1/{slot} brief | nomore"
-    output = await _run_command(olt=olt, command=command)
-
+    output = await _run_command(
+        olt=olt, command=f"show interface gpon 1/{slot} brief | nomore"
+    )
     pons: list[schemas.DatacomPONOutSchema] = []
 
-    for raw_line in output.splitlines():
-        line = raw_line.strip()
-        if not line:
+    for line in output.splitlines():
+        if (match := _PON_RE.search(line.strip())) is None:
             continue
-
-        match = _PON_RE.search(line)
-        if match is None:
-            continue
-
-        result = match.group()
-        parts = result.split()
 
         pons.append(
             schemas.DatacomPONOutSchema(
                 slot=slot,
-                id=int(parts[0].split("/")[2]),
-                ds_fec=parts[1],
-                us_fec=parts[2],
-                admin=parts[3],
-                link=parts[4],
-                transceiver_type=None if parts[5].upper() == "N/A" else parts[5],
+                id=int(match.group(1).split("/")[2]),
+                ds_fec=match.group(2),
+                us_fec=match.group(3),
+                admin=match.group(4),
+                link=match.group(5),
+                transceiver_type=None
+                if match.group(6).upper() == "N/A"
+                else match.group(6),
             )
         )
 
