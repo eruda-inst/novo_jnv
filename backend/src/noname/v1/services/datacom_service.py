@@ -456,41 +456,34 @@ async def get_datacom_alarms(
         command = f"show alarm | include 1/{slot}/{pon}/ | nomore | tab"
 
     output = await _run_command(olt=olt, command=command)
-
-    raw_alarms = output.splitlines()
     alarms: list[schemas.DatacomAlarmOutSchema] = []
 
-    for raw_alarm in raw_alarms:
-        alarm = raw_alarm.strip()
-        if not alarm:
+    for line in output.splitlines():
+        if not (alarm := line.strip()):
             continue
 
-        match_info = _INFO_RE.search(string=alarm)
-        if match_info is None:
+        if (match_info := _INFO_RE.search(alarm)) is None:
             continue
 
-        match_time = _FULL_DATETIME_RE.search(string=alarm)
-        if match_time is None:
+        if (match_time := _FULL_DATETIME_RE.search(alarm)) is None:
             continue
-
-        info = match_info.group()
 
         dt_part, sign, offset = match_time.groups()
         time_iso = f"{dt_part}{sign}{offset.zfill(2)}"
         time_utc = dt.datetime.fromisoformat(time_iso)
 
-        parts = alarm.split()
+        fields = alarm.split()
 
         alarms.append(
             schemas.DatacomAlarmOutSchema(
-                id=int(parts[1].split("/")[-1]),
+                id=int(fields[1].split("/")[-1]),
                 slot=slot,
                 pon=pon,
-                name=parts[2],
-                info=info,
+                name=fields[2],
+                info=match_info.group(),
                 time=time_utc,
-                unstable=parts[-2].lower() == "true",
-                severity=parts[-1],
+                unstable=fields[-2].lower() == "true",
+                severity=fields[-1],
             )
         )
 
