@@ -8,14 +8,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from noname.v1 import clients, cruds, models, schemas, utilities
 
-_ONU_RE: Final[re.Pattern[str]] = re.compile(
-    r"\d+/\d+/\d+\s+\d+\s+\w+\s+\w+\s+\S+\s{0,}\S{0,}"
+_SLOT_RE: Final[re.Pattern[str]] = re.compile(
+    r"(\d+/\d+)\s+(\S+)\s+(\w+)\s+(\w+)\s+(\S+)"
 )
-_SLOT_RE: Final[re.Pattern[str]] = re.compile(r"\d+/\d+\s+\S+\s+\w+\s+\w+\s+\S+")
 _PON_RE: Final[re.Pattern[str]] = re.compile(
     r"\d+/\d+/\d+\s+\w+\s+\w+\s+\w+\s+\w+\s+\S+"
 )
-_DATACOM_INFO_RE: Final[re.Pattern[str]] = re.compile(
+_ONU_RE: Final[re.Pattern[str]] = re.compile(
+    r"\d+/\d+/\d+\s+\d+\s+\w+\s+\w+\s+\S+\s{0,}\S{0,}"
+)
+_INFO_RE: Final[re.Pattern[str]] = re.compile(
     r"ONU Loss of signal|Signal loss of ONU|Receive dying gasp of ONU|Deactivate failure of ONU|Drift of (?:the )?window of ONU|Loss of GEM channel delineation|Loss of acknowledge with ONU|Loss of PLOAM for ONU|Loss of burst of ONU|Loss of frame of ONU|Loss of OMCC channel|Loss of PLOAM channel|Link mismatch of ONU|Auto provisioning fail|ONU auto provisioning fail|ONU down|The ONU has an internal problem/defect or ONU was disconnected from the PON link|ONU equipment failure|ONU password mismatch|ONU self-test failure|Physical equipment error of ONU|Remote defect indication of ONU|Signal degraded of ONU|Signal fail of ONU|Start-up failure of ONU|Transmission interference warning of ONU"
 )
 _FULL_DATETIME_RE: Final[re.Pattern[str]] = re.compile(
@@ -240,25 +242,20 @@ async def get_datacom_slots(
     firmware_version: str | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.DatacomSlotOutSchema]]:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
-    command = "show platform | nomore"
-    output = await _run_command(olt=olt, command=command)
-
+    output = await _run_command(olt=olt, command="show platform | nomore")
     slots: list[schemas.DatacomSlotOutSchema] = []
 
-    for raw_line in output.splitlines():
-        line = raw_line.strip()
-        if not line or _SLOT_RE.match(line) is None:
+    for line in output.splitlines():
+        if (match := _SLOT_RE.search(line.strip())) is None:
             continue
-
-        parts = line.split()
 
         slots.append(
             schemas.DatacomSlotOutSchema(
-                id=int(parts[0].split("/")[1]),
-                model=parts[1],
-                role=parts[2],
-                status=parts[3],
-                firmware_version=parts[4],
+                id=int(match.group(1).split("/")[1]),
+                model=match.group(2),
+                role=match.group(3),
+                status=match.group(4),
+                firmware_version=match.group(5),
             )
         )
 
@@ -482,7 +479,7 @@ async def get_datacom_alarms(
         if not alarm:
             continue
 
-        match_info = _DATACOM_INFO_RE.search(string=alarm)
+        match_info = _INFO_RE.search(string=alarm)
         if match_info is None:
             continue
 
