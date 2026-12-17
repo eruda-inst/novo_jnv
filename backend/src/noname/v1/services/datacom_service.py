@@ -15,7 +15,7 @@ _PON_RE: Final[re.Pattern[str]] = re.compile(
     r"(\d+/\d+/\d+)\s+(\w+)\s+(\w+)\s+(\w+)\s+(\w+)\s+(\S+)"
 )
 _ONU_RE: Final[re.Pattern[str]] = re.compile(
-    r"\d+/\d+/\d+\s+\d+\s+\w+\s+\w+\s+\S+\s{0,}\S{0,}"
+    r"(\d+/\d+/\d+)\s+(\d+)\s+(\w+)\s+(\w+)\s+(\w+)\s{0,}(\S{0,})"
 )
 _INFO_RE: Final[re.Pattern[str]] = re.compile(
     r"ONU Loss of signal|Signal loss of ONU|Receive dying gasp of ONU|Deactivate failure of ONU|Drift of (?:the )?window of ONU|Loss of GEM channel delineation|Loss of acknowledge with ONU|Loss of PLOAM for ONU|Loss of burst of ONU|Loss of frame of ONU|Loss of OMCC channel|Loss of PLOAM channel|Link mismatch of ONU|Auto provisioning fail|ONU auto provisioning fail|ONU down|The ONU has an internal problem/defect or ONU was disconnected from the PON link|ONU equipment failure|ONU password mismatch|ONU self-test failure|Physical equipment error of ONU|Remote defect indication of ONU|Signal degraded of ONU|Signal fail of ONU|Start-up failure of ONU|Transmission interference warning of ONU"
@@ -375,34 +375,26 @@ async def get_datacom_onus(
     name: str | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.DatacomONUOutSchema]]:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
-    command = f"show interface gpon 1/{slot}/{pon} onu | nomore"
-    output = await _run_command(olt=olt, command=command)
-
+    output = await _run_command(
+        olt=olt, command=f"show interface gpon 1/{slot}/{pon} onu | nomore"
+    )
     onus: list[schemas.DatacomONUOutSchema] = []
 
-    for raw_line in output.splitlines():
-        line = raw_line.strip()
-        if not line:
+    for line in output.splitlines():
+        if (match := _ONU_RE.search(line.strip())) is None:
             continue
-
-        match = _ONU_RE.search(line)
-        if match is None:
-            continue
-
-        result = match.group()
-        parts = result.split()
 
         onus.append(
             schemas.DatacomONUOutSchema(
                 slot=slot,
                 pon=pon,
-                id=int(parts[1]),
-                serial=parts[2],
-                oper_state=parts[3],
+                id=int(match.group(2)),
+                serial=match.group(3),
+                oper_state=match.group(4),
                 software_download_state=(
-                    None if parts[4].lower() == "none" else parts[4]
+                    None if match.group(5).lower() == "none" else match.group(5)
                 ),
-                name=parts[5] if len(parts) >= 6 else None,
+                name=match.group(6) if match.group(6) else None,
             )
         )
 
