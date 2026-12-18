@@ -11,7 +11,11 @@ from .datacom_service import (
     get_datacom_pons,
     get_datacom_slots,
 )
-from .fiberhome_service import get_fiberhome_onus, get_fiberhome_pons
+from .fiberhome_service import (
+    get_fiberhome_onus,
+    get_fiberhome_pon_alarms,
+    get_fiberhome_pons,
+)
 from .vsol_service import get_vsol_onus
 
 __all__ = [
@@ -22,8 +26,8 @@ __all__ = [
     "get_datacom_pons",
     "get_datacom_slots",
     "get_fiberhome_onus",
+    "get_fiberhome_pon_alarms",
     "get_fiberhome_pons",
-    "get_vsol_onus",
     "get_vsol_onus",
     "login",
     "logout",

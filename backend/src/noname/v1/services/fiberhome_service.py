@@ -12,6 +12,9 @@ _ONU_RE: Final[re.Pattern[str]] = re.compile(
     r"\d+\s+\d+\s+\d+\s+\S+\s+\w\s+\d+\s+\w+\s+\S+"
 )
 _PON_RE: Final[re.Pattern[str]] = re.compile(r"(\d+)\s+(\w+)")
+_PON_ALARM_RE: Final[re.Pattern[str]] = re.compile(
+    r"(?:SLOT)\s+(\d+)\s+(?:PON)\s+(\d+)\s+(?:ONU)\s+(\d+)\s+(?:status\s+:)\s+(\w+\s{0,}\w{0,})"
+)
 
 
 def _build_telnet_client(olt: models.OLTModel) -> clients.TelnetClient:
@@ -79,7 +82,7 @@ async def _run_commands(
         ) from exc
 
 
-def _sort_fiberhome_pons(
+def _sort_pons(
     pons: list[schemas.FiberHomePONOutSchema],
     sort_by: utilities.SortFiberHomePONsBy,
     sort_order: utilities.SortOrderQueryParameter,
@@ -92,7 +95,7 @@ def _sort_fiberhome_pons(
     return sorted(pons, key=lambda pon: (pon.status.lower(), pon.id), reverse=is_desc)
 
 
-def _sort_fiberhome_onus(
+def _sort_onus(
     onus: list[schemas.FiberHomeONUOutSchema],
     sort_by: utilities.SortFiberHomeONUsBy,
     sort_order: utilities.SortOrderQueryParameter,
@@ -156,6 +159,21 @@ def _sort_fiberhome_onus(
     return with_logic_pwd + without_logic_pwd
 
 
+def _sort_pon_alarms(
+    alarms: list[schemas.FiberHomePONAlarmOutSchema],
+    sort_by: utilities.SortFiberHomePONAlarmsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.FiberHomePONAlarmOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "onu":
+        return sorted(alarms, key=lambda pon: pon.onu, reverse=is_desc)
+
+    return sorted(
+        alarms, key=lambda pon: (pon.status.lower(), pon.onu), reverse=is_desc
+    )
+
+
 async def get_fiberhome_pons(
     db: AsyncSession,
     olt_id: PositiveInt,
@@ -186,7 +204,7 @@ async def get_fiberhome_pons(
         status_filter = status.strip().lower()
         pons = [pon for pon in pons if status_filter in pon.status.lower()]
 
-    pons = _sort_fiberhome_pons(pons=pons, sort_by=sort_by, sort_order=sort_order)
+    pons = _sort_pons(pons=pons, sort_by=sort_by, sort_order=sort_order)
     item_count = len(pons)
     offset = (page - 1) * limit
     paginated_pons = pons[offset : offset + limit]
@@ -287,10 +305,51 @@ async def get_fiberhome_onus(
             if onu.logic_pwd is not None and logic_pwd_filter in onu.logic_pwd.lower()
         ]
 
-    onus = _sort_fiberhome_onus(onus=onus, sort_by=sort_by, sort_order=sort_order)
+    onus = _sort_onus(onus=onus, sort_by=sort_by, sort_order=sort_order)
 
     item_count = len(onus)
     offset = (page - 1) * limit
     paginated_onus = onus[offset : offset + limit]
 
     return item_count, paginated_onus
+
+
+async def get_fiberhome_pon_alarms(
+    db: AsyncSession,
+    olt_id: PositiveInt,
+    slot: PositiveInt,
+    pon: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortFiberHomePONAlarmsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    status: str | None = None,
+) -> tuple[NonNegativeInt, list[schemas.FiberHomePONAlarmOutSchema]]:
+    olt = await cruds.get_olt_by(db=db, id=olt_id)
+    output = await _run_command(
+        olt=olt, command=f"show onu_state slot {slot} pon {pon}", directory="onu"
+    )
+    pon_alarms: list[schemas.FiberHomePONAlarmOutSchema] = []
+
+    for line in output.splitlines():
+        if (match := _PON_ALARM_RE.search(line.strip())) is None:
+            continue
+
+        pon_alarms.append(
+            schemas.FiberHomePONAlarmOutSchema(
+                slot=slot, pon=pon, onu=int(match.group(3)), status=match.group(4)
+            )
+        )
+
+    if status is not None and status.strip():
+        status_filter = status.strip().lower()
+        pon_alarms = [pon for pon in pon_alarms if status_filter in pon.status.lower()]
+
+    pon_alarms = _sort_pon_alarms(
+        alarms=pon_alarms, sort_by=sort_by, sort_order=sort_order
+    )
+    item_count = len(pon_alarms)
+    offset = (page - 1) * limit
+    paginated_pon_alarms = pon_alarms[offset : offset + limit]
+
+    return item_count, paginated_pon_alarms

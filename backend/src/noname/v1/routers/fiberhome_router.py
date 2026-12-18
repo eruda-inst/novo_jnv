@@ -109,3 +109,40 @@ async def get_onus(
         data=onus,
         meta=schemas.MetaOutSchema(page=page, limit=limit, item_count=item_count),
     )
+
+
+@fiberhome_router.get(path="/pon-alarms", summary="Summary.")
+async def get_pon_alarms(
+    db: utilities.DatabaseDependency,
+    _: _ReadPermission,
+    olt_id: utilities.OLT_IDQueryParameter,
+    slot: utilities.SlotQueryParameter,
+    pon: utilities.PONQueryParameter,
+    page: utilities.PageQueryParameter = 1,
+    limit: utilities.LimitQueryParameter = 10,
+    sort_by: utilities.SortByQueryParameter[utilities.SortFiberHomePONAlarmsBy] = "onu",
+    sort_order: utilities.SortOrderQueryParameter = "asc",
+    status: Annotated[
+        str | None, Query(description="Partial filter by status.")
+    ] = None,
+) -> schemas.ListOutSchema[schemas.FiberHomePONAlarmOutSchema]:
+    """
+    Retrieve a paginated list of PON alarms from a FiberHome OLT, optionally filtered and sorted.
+
+    Queries authorized PONs on the specified slot and PON and supports case-insensitive partial matching on `status`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `onu` in ascending order), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    """
+    item_count, alarms = await services.get_fiberhome_pon_alarms(
+        db=db,
+        olt_id=olt_id,
+        slot=slot,
+        pon=pon,
+        page=page,
+        limit=limit,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        status=status,
+    )
+    return schemas.ListOutSchema[schemas.FiberHomePONAlarmOutSchema](
+        data=alarms,
+        meta=schemas.MetaOutSchema(page=page, limit=limit, item_count=item_count),
+    )
