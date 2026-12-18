@@ -170,7 +170,7 @@ async def get_pon_alarms(
 )
 async def get_onu_alarms(
     db: utilities.DatabaseDependency,
-    # _: _ReadPermission,
+    _: _ReadPermission,
     olt_id: utilities.OLT_IDQueryParameter,
     slot: utilities.SlotQueryParameter,
     pon: utilities.PONQueryParameter,

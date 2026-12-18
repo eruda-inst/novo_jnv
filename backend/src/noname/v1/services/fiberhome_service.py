@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from noname.v1 import clients, cruds, models, schemas, utilities
 
 _ONU_RE: Final[re.Pattern[str]] = re.compile(
-    r"\d+\s+\d+\s+\d+\s+\S+\s+\w\s+\d+\s+\w+\s+\S+"
+    r"(?:\d+)\s+(?:\d+)\s+(\d+)\s+(\S+)\s+(\w+)\s+(\d+)\s+(\w+)\s+(\S+)\s{0,}(\S+)?\s{0,}(\w+)?\s{0,}(\S+)?"
 )
 _PON_RE: Final[re.Pattern[str]] = re.compile(r"(\d+)\s+(\w+)")
 _PON_ALARM_RE: Final[re.Pattern[str]] = re.compile(
@@ -282,36 +282,30 @@ async def get_fiberhome_onus(
     logic_pwd: str | None,
 ) -> tuple[NonNegativeInt, list[schemas.FiberHomeONUOutSchema]]:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
-    command = f"show authorization slot {slot} pon {pon}"
-    output = await _run_command(command=command, directory="onu", olt=olt)
-
+    output = await _run_command(
+        olt=olt, command=f"show authorization slot {slot} pon {pon}", directory="onu"
+    )
     onus: list[schemas.FiberHomeONUOutSchema] = []
-    for raw_lines in output.splitlines():
-        line = raw_lines.strip()
 
-        if line:
-            match = _ONU_RE.search(line)
-            if match is None:
-                continue
+    for line in output.splitlines():
+        if (match := _ONU_RE.search(line.strip())) is None:
+            continue
 
-            onu = match.group()
-            parts = onu.split()
-
-            onus.append(
-                schemas.FiberHomeONUOutSchema(
-                    slot=int(parts[0]),
-                    pon=int(parts[1]),
-                    id=int(parts[2]),
-                    onu_type=parts[3],
-                    st=parts[4],
-                    lic=int(parts[5]),
-                    ost=parts[6],
-                    phy_id=parts[7],
-                    phy_pwd=parts[8] if len(parts) >= 9 else None,
-                    logic_id=parts[9] if len(parts) >= 10 else None,
-                    logic_pwd=parts[10] if len(parts) >= 11 else None,
-                )
+        onus.append(
+            schemas.FiberHomeONUOutSchema(
+                slot=slot,
+                pon=pon,
+                id=int(match.group(1)),
+                onu_type=match.group(2),
+                st=match.group(3),
+                lic=int(match.group(4)),
+                ost=match.group(5),
+                phy_id=match.group(6),
+                phy_pwd=match.group(7) if match.group(7) else None,
+                logic_id=match.group(8) if match.group(8) else None,
+                logic_pwd=match.group(9) if match.group(9) else None,
             )
+        )
 
     if onu_type is not None and onu_type.strip():
         onu_type_filter = onu_type.strip().lower()
@@ -380,13 +374,13 @@ async def get_fiberhome_pon_alarms(
     output = await _run_command(
         olt=olt, command=f"show onu_state slot {slot} pon {pon}", directory="onu"
     )
-    pon_alarms: list[schemas.FiberHomePONAlarmOutSchema] = []
+    alarms: list[schemas.FiberHomePONAlarmOutSchema] = []
 
     for line in output.splitlines():
         if (match := _PON_ALARM_RE.search(line.strip())) is None:
             continue
 
-        pon_alarms.append(
+        alarms.append(
             schemas.FiberHomePONAlarmOutSchema(
                 slot=slot, pon=pon, onu=int(match.group(3)), status=match.group(4)
             )
@@ -394,16 +388,14 @@ async def get_fiberhome_pon_alarms(
 
     if status is not None and status.strip():
         status_filter = status.strip().lower()
-        pon_alarms = [pon for pon in pon_alarms if status_filter in pon.status.lower()]
+        alarms = [pon for pon in alarms if status_filter in pon.status.lower()]
 
-    pon_alarms = _sort_pon_alarms(
-        alarms=pon_alarms, sort_by=sort_by, sort_order=sort_order
-    )
-    item_count = len(pon_alarms)
+    alarms = _sort_pon_alarms(alarms=alarms, sort_by=sort_by, sort_order=sort_order)
+    item_count = len(alarms)
     offset = (page - 1) * limit
-    paginated_pon_alarms = pon_alarms[offset : offset + limit]
+    paginated_alarms = alarms[offset : offset + limit]
 
-    return item_count, paginated_pon_alarms
+    return item_count, paginated_alarms
 
 
 async def get_fiberhome_onu_alarms(
