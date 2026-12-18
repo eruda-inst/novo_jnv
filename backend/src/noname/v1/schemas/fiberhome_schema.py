@@ -39,3 +39,11 @@ class FiberHomeONUOutSchema(BaseModel):
         description="Logical password of the ONU.",
         examples=["abcdefghi"],
     )
+
+
+class FiberHomePONOutSchema(BaseModel):
+    id: PositiveInt = Field(description="ID of the PON.", examples=[1])
+    slot: PositiveInt = Field(
+        description="Slot number where the ONU is connected.", examples=[12]
+    )
+    status: str = Field(description="Status of the PON.", examples=["ON"])

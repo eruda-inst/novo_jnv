@@ -56,3 +56,5 @@ type SortVSOLONUsBy = Literal[
     "profile",
     "mode",
 ]
+
+type SortFiberHomePONsBy = Literal["id", "status"]

@@ -12,6 +12,44 @@ type _ReadPermission = Annotated[
 
 
 @fiberhome_router.get(
+    path="/pons",
+    summary="List PONs from a FiberHome OLT with filters, sorting, and pagination.",
+)
+async def get_pons(
+    db: utilities.DatabaseDependency,
+    _: _ReadPermission,
+    olt_id: utilities.OLT_IDQueryParameter,
+    slot: utilities.SlotQueryParameter,
+    page: utilities.PageQueryParameter = 1,
+    limit: utilities.LimitQueryParameter = 10,
+    sort_by: utilities.SortByQueryParameter[utilities.SortFiberHomePONsBy] = "id",
+    sort_order: utilities.SortOrderQueryParameter = "asc",
+    status: Annotated[
+        str | None, Query(description="Partial filter by status.")
+    ] = None,
+) -> schemas.ListOutSchema[schemas.FiberHomePONOutSchema]:
+    """
+    Retrieve a paginated list of PONs from a FiberHome OLT, optionally filtered and sorted.
+
+    Queries authorized PONs on the specified slot and supports case-insensitive partial matching on `status`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    """
+    item_count, pons = await services.get_fiberhome_pons(
+        db=db,
+        olt_id=olt_id,
+        slot=slot,
+        page=page,
+        limit=limit,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        status=status,
+    )
+    return schemas.ListOutSchema[schemas.FiberHomePONOutSchema](
+        data=pons,
+        meta=schemas.MetaOutSchema(page=page, limit=limit, item_count=item_count),
+    )
+
+
+@fiberhome_router.get(
     path="/onus",
     summary="List ONUs from a FiberHome OLT with filters, sorting, and pagination.",
 )

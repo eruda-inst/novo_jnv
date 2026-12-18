@@ -4,12 +4,14 @@ from typing import Final
 
 from fastapi import HTTPException, status
 from pydantic import NonNegativeInt, PositiveInt
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from noname.v1 import clients, cruds, models, schemas, utilities
 
 _ONU_RE: Final[re.Pattern[str]] = re.compile(
     r"\d+\s+\d+\s+\d+\s+\S+\s+\w\s+\d+\s+\w+\s+\S+"
 )
+_PON_RE: Final[re.Pattern[str]] = re.compile(r"(\d+)\s+(\w+)")
 
 
 def _build_telnet_client(olt: models.OLTModel) -> clients.TelnetClient:
@@ -77,6 +79,19 @@ async def _run_commands(
         ) from exc
 
 
+def _sort_fiberhome_pons(
+    pons: list[schemas.FiberHomePONOutSchema],
+    sort_by: utilities.SortFiberHomePONsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.FiberHomePONOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "id":
+        return sorted(pons, key=lambda pon: pon.id, reverse=is_desc)
+
+    return sorted(pons, key=lambda pon: (pon.status.lower(), pon.id), reverse=is_desc)
+
+
 def _sort_fiberhome_onus(
     onus: list[schemas.FiberHomeONUOutSchema],
     sort_by: utilities.SortFiberHomeONUsBy,
@@ -139,6 +154,44 @@ def _sort_fiberhome_onus(
     )
 
     return with_logic_pwd + without_logic_pwd
+
+
+async def get_fiberhome_pons(
+    db: AsyncSession,
+    olt_id: PositiveInt,
+    slot: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortFiberHomePONsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    status: str | None = None,
+) -> tuple[NonNegativeInt, list[schemas.FiberHomePONOutSchema]]:
+    olt = await cruds.get_olt_by(db=db, id=olt_id)
+    output = await _run_command(
+        olt=olt, command=f"show pon_onoff slot {slot}", directory="card"
+    )
+    pons: list[schemas.FiberHomePONOutSchema] = []
+
+    for line in output.splitlines():
+        if (match := _PON_RE.search(line.strip())) is None:
+            continue
+
+        pons.append(
+            schemas.FiberHomePONOutSchema(
+                id=int(match.group(1)), slot=slot, status=match.group(2)
+            )
+        )
+
+    if status is not None and status.strip():
+        status_filter = status.strip().lower()
+        pons = [pon for pon in pons if status_filter in pon.status.lower()]
+
+    pons = _sort_fiberhome_pons(pons=pons, sort_by=sort_by, sort_order=sort_order)
+    item_count = len(pons)
+    offset = (page - 1) * limit
+    paginated_pons = pons[offset : offset + limit]
+
+    return item_count, paginated_pons
 
 
 async def get_fiberhome_onus(

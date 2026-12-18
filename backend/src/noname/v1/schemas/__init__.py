@@ -5,7 +5,7 @@ from .datacom_schema import (
     DatacomPONOutSchema,
     DatacomSlotOutSchema,
 )
-from .fiberhome_schema import FiberHomeONUOutSchema
+from .fiberhome_schema import FiberHomeONUOutSchema, FiberHomePONOutSchema
 from .meta_schema import ListOutSchema, MetaOutSchema
 from .olt_schema import OLTInSchema, OLTOutSchema, OLTUpdateSchema, get_fernet
 from .permission_schema import (
@@ -25,6 +25,7 @@ __all__ = [
     "DatacomPONOutSchema",
     "DatacomSlotOutSchema",
     "FiberHomeONUOutSchema",
+    "FiberHomePONOutSchema",
     "ListOutSchema",
     "MetaOutSchema",
     "OLTInSchema",
