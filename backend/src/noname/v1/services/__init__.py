@@ -17,7 +17,7 @@ from .fiberhome_service import (
     get_fiberhome_pon_alarms,
     get_fiberhome_pons,
 )
-from .vsol_service import get_vsol_onus
+from .vsol_service import get_vsol_onus, get_vsol_pons
 
 __all__ = [
     "delete_expired_access_tokens",
@@ -31,6 +31,7 @@ __all__ = [
     "get_fiberhome_pon_alarms",
     "get_fiberhome_pons",
     "get_vsol_onus",
+    "get_vsol_pons",
     "login",
     "logout",
     "refresh",

@@ -8,12 +8,16 @@ from pydantic import NonNegativeInt, PositiveInt
 
 from noname.v1 import clients, cruds, models, schemas, utilities
 
-_VSOL_ONU_STATE_RE: Final[re.Pattern[str]] = re.compile(
+_ONU_STATE_RE: Final[re.Pattern[str]] = re.compile(
     r"(\w+\d+/\d+:\d+)\s+(\w+)\s+(\w+)\s+(\w+)\s+(\S+)"
 )
 
-_VSOL_ONU_INFO_RE: Final[re.Pattern[str]] = re.compile(
+_ONU_INFO_RE: Final[re.Pattern[str]] = re.compile(
     r"(\w+\d+/\d+:\d+)\s+(\S+)\s+(\w+)\s+(\w+)\s+(\S+)"
+)
+
+_PON_RE: Final[re.Pattern[str]] = re.compile(
+    r"(?m)^(?P<port>GPON0/[1-8])\s+(?P<desc>.*?)\s{2,}(?P<status>up|down)\s+(?P<duplex>\S*)\s+(?P<speed>\S*)\s+(?P<type>\S+)\s*$"
 )
 
 
@@ -103,7 +107,64 @@ async def _run_commands(olt: models.OLTModel, commands: Sequence[str]) -> list[s
         ) from exc
 
 
-def _sort_vsol_onus(
+def _sort_pons(
+    pons: list[schemas.VSOLPONOutSchema],
+    sort_by: utilities.SortVSOLPONsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.VSOLPONOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "id":
+        return sorted(pons, key=lambda pon: pon.id, reverse=is_desc)
+
+    if sort_by == "description":
+        with_description = sorted(
+            (pon for pon in pons if pon.description is not None),
+            key=lambda pon: ((pon.description or "").lower(), pon.id),
+            reverse=is_desc,
+        )
+        without_description = sorted(
+            (pon for pon in pons if pon.description is None),
+            key=lambda pon: pon.id,
+            reverse=is_desc,
+        )
+        return with_description + without_description
+
+    if sort_by == "status":
+        return sorted(
+            pons, key=lambda pon: (pon.status.lower(), pon.id), reverse=is_desc
+        )
+
+    if sort_by == "duplex":
+        with_duplex = sorted(
+            (pon for pon in pons if pon.duplex is not None),
+            key=lambda pon: ((pon.duplex or "").lower(), pon.id),
+            reverse=is_desc,
+        )
+        without_duplex = sorted(
+            (pon for pon in pons if pon.duplex is None),
+            key=lambda pon: pon.id,
+            reverse=is_desc,
+        )
+        return with_duplex + without_duplex
+
+    if sort_by == "speed":
+        with_speed = sorted(
+            (pon for pon in pons if pon.speed is not None),
+            key=lambda pon: ((pon.speed or "").lower(), pon.id),
+            reverse=is_desc,
+        )
+        without_speed = sorted(
+            (pon for pon in pons if pon.speed is None),
+            key=lambda pon: pon.id,
+            reverse=is_desc,
+        )
+        return with_speed + without_speed
+
+    return sorted(pons, key=lambda pon: (pon.type.lower(), pon.id), reverse=is_desc)
+
+
+def _sort_onus(
     onus: list[schemas.VSOLONUOutSchema],
     sort_by: utilities.SortVSOLONUsBy,
     sort_order: utilities.SortOrderQueryParameter,
@@ -146,6 +207,79 @@ def _sort_vsol_onus(
     return sorted(onus, key=lambda onu: (onu.mode.lower(), onu.id), reverse=is_desc)
 
 
+async def get_vsol_pons(
+    db: utilities.DatabaseDependency,
+    olt_id: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortVSOLPONsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    description: str | None = None,
+    status: str | None = None,
+    duplex: str | None = None,
+    speed: str | None = None,
+    type: str | None = None,
+) -> tuple[NonNegativeInt, list[schemas.VSOLPONOutSchema]]:
+    olt = await cruds.get_olt_by(db=db, id=olt_id)
+    output = await _run_command(olt=olt, command="show interface brief")
+    pons: list[schemas.VSOLPONOutSchema] = []
+
+    for line in output.splitlines():
+        if (match := _PON_RE.search(line.strip())) is None:
+            continue
+
+        pons.append(
+            schemas.VSOLPONOutSchema(
+                id=int(match.group(1).split("/")[1]),
+                description=match.group(2) if match.group(2) else None,
+                status=match.group(3),
+                duplex=match.group(4) if match.group(4) else None,
+                speed=match.group(5) if match.group(5) else None,
+                type=match.group(6),
+            )
+        )
+
+    if description is not None and description.strip():
+        description_filter = description.strip().lower()
+        pons = [
+            pon
+            for pon in pons
+            if pon.description is not None
+            and description_filter in pon.description.lower()
+        ]
+
+    if status is not None and status.strip():
+        status_filter = status.strip().lower()
+        pons = [pon for pon in pons if status_filter in pon.status.lower()]
+
+    if duplex is not None and duplex.strip():
+        duplex_filter = duplex.strip().lower()
+        pons = [
+            pon
+            for pon in pons
+            if pon.duplex is not None and duplex_filter in pon.duplex.lower()
+        ]
+
+    if speed is not None and speed.strip():
+        speed_filter = speed.strip().lower()
+        pons = [
+            pon
+            for pon in pons
+            if pon.speed is not None and speed_filter in pon.speed.lower()
+        ]
+
+    if type is not None and type.strip():
+        type_filter = type.strip().lower()
+        pons = [pon for pon in pons if type_filter in pon.type.lower()]
+
+    pons = _sort_pons(pons=pons, sort_by=sort_by, sort_order=sort_order)
+    total_count = len(pons)
+    offset = (page - 1) * limit
+    paginated_pons = pons[offset : offset + limit]
+
+    return total_count, paginated_pons
+
+
 async def get_vsol_onus(
     db: utilities.DatabaseDependency,
     olt_id: PositiveInt,
@@ -172,12 +306,12 @@ async def get_vsol_onus(
     state_lines = [
         line.strip()
         for line in state_output.splitlines()
-        if _VSOL_ONU_STATE_RE.search(line) is not None
+        if _ONU_STATE_RE.search(line) is not None
     ]
     info_lines = [
         line.strip()
         for line in info_output.splitlines()
-        if _VSOL_ONU_INFO_RE.search(line) is not None
+        if _ONU_INFO_RE.search(line) is not None
     ]
 
     onus: list[schemas.VSOLONUOutSchema] = []
@@ -227,7 +361,7 @@ async def get_vsol_onus(
         mode_filter = mode.strip().lower()
         onus = [onu for onu in onus if mode_filter in onu.mode.lower()]
 
-    onus = _sort_vsol_onus(onus=onus, sort_by=sort_by, sort_order=sort_order)
+    onus = _sort_onus(onus=onus, sort_by=sort_by, sort_order=sort_order)
     total_count = len(onus)
     offset = (page - 1) * limit
     paginated_onus = onus[offset : offset + limit]

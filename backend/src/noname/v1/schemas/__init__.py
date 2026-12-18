@@ -21,7 +21,7 @@ from .permission_schema import (
 from .role_schema import RoleInSchema, RoleOutSchema, RoleUpdateSchema
 from .root_schema import RootOutSchema
 from .user_schema import UserInSchema, UserOutSchema, UserUpdateSchema
-from .vsol_schema import VSOLONUOutSchema
+from .vsol_schema import VSOLONUOutSchema, VSOLPONOutSchema
 
 __all__ = [
     "CredentialsIn",
@@ -50,5 +50,6 @@ __all__ = [
     "UserOutSchema",
     "UserUpdateSchema",
     "VSOLONUOutSchema",
+    "VSOLPONOutSchema",
     "get_fernet",
 ]
