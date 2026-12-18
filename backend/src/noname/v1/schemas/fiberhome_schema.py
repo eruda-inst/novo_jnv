@@ -1,3 +1,5 @@
+import datetime as dt
+
 from pydantic import BaseModel, Field, PositiveInt
 
 
@@ -42,11 +44,11 @@ class FiberHomeONUOutSchema(BaseModel):
 
 
 class FiberHomePONOutSchema(BaseModel):
-    id: PositiveInt = Field(description="ID of the PON.", examples=[1])
+    id: PositiveInt = Field(description="PON port identifier.", examples=[1])
     slot: PositiveInt = Field(
-        description="Slot number where the ONU is connected.", examples=[12]
+        description="Slot number where the PON is located.", examples=[12]
     )
-    status: str = Field(description="Status of the PON.", examples=["ON"])
+    status: str = Field(description="Operational status of the PON.", examples=["ON"])
 
 
 class FiberHomePONAlarmOutSchema(BaseModel):
@@ -57,4 +59,28 @@ class FiberHomePONAlarmOutSchema(BaseModel):
         description="PON port number where the ONU is connected.", examples=[123]
     )
     onu: PositiveInt = Field(description="ONU number.", examples=[1234])
-    status: str = Field(description="Status of the PON.", examples=["ON"])
+    status: str = Field(
+        description="Alarm status reported for the ONU.", examples=["ON"]
+    )
+
+
+class FiberHomeONUAlarmOutSchema(BaseModel):
+    id: PositiveInt = Field(description="Alarm identifier.", examples=[1])
+    slot: PositiveInt = Field(
+        description="Slot number where the ONU is connected.", examples=[12]
+    )
+    pon: PositiveInt = Field(
+        description="PON port number where the ONU is connected.", examples=[123]
+    )
+    onu: PositiveInt = Field(description="ONU number.", examples=[1234])
+    description: str = Field(description="Alarm description.", examples=["LOS"])
+    code: PositiveInt = Field(description="Alarm code.", examples=[1001])
+    begintime: dt.datetime = Field(
+        description="Alarm start timestamp.",
+        examples=["2026-12-18T10:00:00"],
+    )
+    endtime: dt.datetime | None = Field(
+        default=None,
+        description="Alarm end timestamp, if cleared.",
+        examples=["2026-12-18T10:30:00"],
+    )

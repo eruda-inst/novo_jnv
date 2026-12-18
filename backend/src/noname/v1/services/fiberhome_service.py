@@ -1,3 +1,4 @@
+import datetime as dt
 import re
 from collections.abc import Sequence
 from typing import Final
@@ -14,6 +15,9 @@ _ONU_RE: Final[re.Pattern[str]] = re.compile(
 _PON_RE: Final[re.Pattern[str]] = re.compile(r"(\d+)\s+(\w+)")
 _PON_ALARM_RE: Final[re.Pattern[str]] = re.compile(
     r"(?:SLOT)\s+(\d+)\s+(?:PON)\s+(\d+)\s+(?:ONU)\s+(\d+)\s+(?:status\s+:)\s+(\w+\s{0,}\w{0,})"
+)
+_ONU_ALARM_RE: Final[re.Pattern[str]] = re.compile(
+    r"(\d+)\s+(\w+)\s+(\d+)\s+(?:\d+/\d+/\d+/\d+)\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})(?:\s{0,}(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}))?"
 )
 
 
@@ -172,6 +176,53 @@ def _sort_pon_alarms(
     return sorted(
         alarms, key=lambda pon: (pon.status.lower(), pon.onu), reverse=is_desc
     )
+
+
+def _sort_onu_alarms(
+    alarms: list[schemas.FiberHomeONUAlarmOutSchema],
+    sort_by: utilities.SortFiberHomeONUAlarmsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.FiberHomeONUAlarmOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "id":
+        return sorted(alarms, key=lambda alarm: alarm.id, reverse=is_desc)
+
+    if sort_by == "slot":
+        return sorted(alarms, key=lambda alarm: (alarm.slot, alarm.id), reverse=is_desc)
+
+    if sort_by == "pon":
+        return sorted(alarms, key=lambda alarm: (alarm.pon, alarm.id), reverse=is_desc)
+
+    if sort_by == "onu":
+        return sorted(alarms, key=lambda alarm: (alarm.onu, alarm.id), reverse=is_desc)
+
+    if sort_by == "description":
+        return sorted(
+            alarms,
+            key=lambda alarm: (alarm.description.lower(), alarm.id),
+            reverse=is_desc,
+        )
+
+    if sort_by == "code":
+        return sorted(alarms, key=lambda alarm: (alarm.code, alarm.id), reverse=is_desc)
+
+    if sort_by == "begintime":
+        return sorted(
+            alarms, key=lambda alarm: (alarm.begintime, alarm.id), reverse=is_desc
+        )
+
+    with_endtime = sorted(
+        (alarm for alarm in alarms if alarm.endtime is not None),
+        key=lambda alarm: (alarm.endtime, alarm.id),
+        reverse=is_desc,
+    )
+    without_endtime = sorted(
+        (alarm for alarm in alarms if alarm.endtime is None),
+        key=lambda alarm: alarm.id,
+        reverse=is_desc,
+    )
+    return with_endtime + without_endtime
 
 
 async def get_fiberhome_pons(
@@ -353,3 +404,73 @@ async def get_fiberhome_pon_alarms(
     paginated_pon_alarms = pon_alarms[offset : offset + limit]
 
     return item_count, paginated_pon_alarms
+
+
+async def get_fiberhome_onu_alarms(
+    db: AsyncSession,
+    olt_id: PositiveInt,
+    slot: PositiveInt,
+    pon: PositiveInt,
+    onu: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortFiberHomeONUAlarmsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    description: str | None = None,
+    code: PositiveInt | None = None,
+    begintime: dt.datetime | None = None,
+    endtime: dt.datetime | None = None,
+) -> tuple[NonNegativeInt, list[schemas.FiberHomeONUAlarmOutSchema]]:
+    olt = await cruds.get_olt_by(db=db, id=olt_id)
+    output = await _run_command(
+        olt=olt,
+        command=f"show alarm current obj 1/{slot}/{pon}/{onu}",
+        directory="maintenance/alarm",
+    )
+    alarms: list[schemas.FiberHomeONUAlarmOutSchema] = []
+
+    for line in output.splitlines():
+        if (match := _ONU_ALARM_RE.search(line.strip())) is None:
+            continue
+
+        alarms.append(
+            schemas.FiberHomeONUAlarmOutSchema(
+                id=int(match.group(1)),
+                slot=slot,
+                pon=pon,
+                onu=onu,
+                description=match.group(2),
+                code=int(match.group(3)),
+                begintime=dt.datetime.fromisoformat(match.group(4)),
+                endtime=dt.datetime.fromisoformat(match.group(5))
+                if match.group(5)
+                else None,
+            )
+        )
+
+    if description is not None and description.strip():
+        description_filter = description.strip().lower()
+        alarms = [
+            alarm for alarm in alarms if description_filter in alarm.description.lower()
+        ]
+
+    if code is not None and str(code).strip():
+        code_filter = str(code).strip()
+        alarms = [alarm for alarm in alarms if code_filter in str(alarm.code)]
+
+    if begintime is not None:
+        alarms = [alarm for alarm in alarms if alarm.begintime >= begintime]
+
+    if endtime is not None:
+        alarms = [
+            alarm
+            for alarm in alarms
+            if alarm.endtime is not None and alarm.endtime <= endtime
+        ]
+
+    alarms = _sort_onu_alarms(alarms=alarms, sort_by=sort_by, sort_order=sort_order)
+    item_count = len(alarms)
+    offset = (page - 1) * limit
+    paginated_alarms = alarms[offset : offset + limit]
+
+    return item_count, paginated_alarms

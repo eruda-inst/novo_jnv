@@ -1,3 +1,4 @@
+import datetime as dt
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
@@ -51,7 +52,7 @@ async def get_pons(
 
 @fiberhome_router.get(
     path="/onus",
-    summary="List ONUs from a FiberHome OLT with filters, sorting, and pagination.",
+    summary="List authorized ONUs on a FiberHome PON with filters, sorting, and pagination.",
 )
 async def get_onus(
     db: utilities.DatabaseDependency,
@@ -64,28 +65,37 @@ async def get_onus(
     sort_by: utilities.SortByQueryParameter[utilities.SortFiberHomeONUsBy] = "id",
     sort_order: utilities.SortOrderQueryParameter = "asc",
     onu_type: Annotated[
-        str | None, Query(description="Partial filter by ONU type.")
+        str | None, Query(description="Partial filter by ONU type or model.")
     ] = None,
-    st: Annotated[str | None, Query(description="Partial filter by ST.")] = None,
-    lic: Annotated[int | None, Query(ge=1, description="Exact filter by LIC.")] = None,
-    ost: Annotated[str | None, Query(description="Partial filter by OST.")] = None,
+    st: Annotated[
+        str | None, Query(description="Partial filter by ONU status (ST).")
+    ] = None,
+    lic: Annotated[
+        int | None, Query(ge=1, description="Exact filter by ONU LIC.")
+    ] = None,
+    ost: Annotated[
+        str | None, Query(description="Partial filter by ONU operational state (OST).")
+    ] = None,
     phy_id: Annotated[
-        str | None, Query(description="Partial filter by physical ID.")
+        str | None, Query(description="Partial filter by ONU physical ID.")
     ] = None,
     phy_pwd: Annotated[
-        str | None, Query(description="Partial filter by physical password.")
+        str | None, Query(description="Partial filter by ONU physical password.")
     ] = None,
     logic_id: Annotated[
-        str | None, Query(description="Partial filter by logical ID.")
+        str | None, Query(description="Partial filter by ONU logical ID.")
     ] = None,
     logic_pwd: Annotated[
-        str | None, Query(description="Partial filter by logical password.")
+        str | None, Query(description="Partial filter by ONU logical password.")
     ] = None,
 ) -> schemas.ListOutSchema[schemas.FiberHomeONUOutSchema]:
     """
-    Retrieve a paginated list of ONUs from a FiberHome OLT, optionally filtered and sorted.
+    Retrieve a paginated list of authorized ONUs on a specific FiberHome slot and PON.
 
-    Queries authorized ONUs on the specified slot and PON port and supports case-insensitive partial matching on `onu_type`, `st`, `ost`, `phy_id`, `phy_pwd`, `logic_id`, and `logic_pwd`, as well as exact filtering on `lic`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order, with null `logic_id` and `logic_pwd` values placed last), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Queries `show authorization slot {slot} pon {pon}` via Telnet and supports
+    case-insensitive partial filtering on text/identifier fields and exact filtering
+    on `lic`. Results can be sorted by `sort_by` and `sort_order` (defaulting to
+    `id` ascending) and paginated with `page` and `limit`.
     """
     item_count, onus = await services.get_fiberhome_onus(
         db=db,
@@ -111,7 +121,10 @@ async def get_onus(
     )
 
 
-@fiberhome_router.get(path="/pon-alarms", summary="Summary.")
+@fiberhome_router.get(
+    path="/pon-alarms",
+    summary="List ONU state alarms on a FiberHome PON with filters, sorting, and pagination.",
+)
 async def get_pon_alarms(
     db: utilities.DatabaseDependency,
     _: _ReadPermission,
@@ -123,13 +136,16 @@ async def get_pon_alarms(
     sort_by: utilities.SortByQueryParameter[utilities.SortFiberHomePONAlarmsBy] = "onu",
     sort_order: utilities.SortOrderQueryParameter = "asc",
     status: Annotated[
-        str | None, Query(description="Partial filter by status.")
+        str | None, Query(description="Partial filter by ONU alarm status.")
     ] = None,
 ) -> schemas.ListOutSchema[schemas.FiberHomePONAlarmOutSchema]:
     """
-    Retrieve a paginated list of PON alarms from a FiberHome OLT, optionally filtered and sorted.
+    Retrieve a paginated list of ONU state alarms for a specific FiberHome PON.
 
-    Queries authorized PONs on the specified slot and PON and supports case-insensitive partial matching on `status`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `onu` in ascending order), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Queries `show onu_state slot {slot} pon {pon}` via Telnet and supports
+    case-insensitive partial matching on `status`. Results can be sorted by
+    `sort_by` and `sort_order` (defaulting to `onu` ascending) and paginated with
+    `page` and `limit`.
     """
     item_count, alarms = await services.get_fiberhome_pon_alarms(
         db=db,
@@ -143,6 +159,65 @@ async def get_pon_alarms(
         status=status,
     )
     return schemas.ListOutSchema[schemas.FiberHomePONAlarmOutSchema](
+        data=alarms,
+        meta=schemas.MetaOutSchema(page=page, limit=limit, item_count=item_count),
+    )
+
+
+@fiberhome_router.get(
+    path="/onu-alarms",
+    summary="List current alarms for a FiberHome ONU with filters, sorting, and pagination.",
+)
+async def get_onu_alarms(
+    db: utilities.DatabaseDependency,
+    # _: _ReadPermission,
+    olt_id: utilities.OLT_IDQueryParameter,
+    slot: utilities.SlotQueryParameter,
+    pon: utilities.PONQueryParameter,
+    onu: Annotated[int, Query(ge=1, description="Number of the ONU.")],
+    page: utilities.PageQueryParameter = 1,
+    limit: utilities.LimitQueryParameter = 10,
+    sort_by: utilities.SortByQueryParameter[utilities.SortFiberHomeONUAlarmsBy] = "id",
+    sort_order: utilities.SortOrderQueryParameter = "asc",
+    description: Annotated[
+        str | None, Query(description="Partial filter by alarm description.")
+    ] = None,
+    code: Annotated[
+        int | None, Query(ge=1, description="Partial filter by alarm code.")
+    ] = None,
+    begintime: Annotated[
+        dt.datetime | None,
+        Query(description="Minimum alarm start time (inclusive, ISO-8601)."),
+    ] = None,
+    endtime: Annotated[
+        dt.datetime | None,
+        Query(description="Maximum alarm end time (inclusive, ISO-8601)."),
+    ] = None,
+) -> schemas.ListOutSchema[schemas.FiberHomeONUAlarmOutSchema]:
+    """
+    Retrieve a paginated list of active alarms for a specific FiberHome ONU.
+
+    Queries `show alarm current obj 1/{slot}/{pon}/{onu}` via Telnet and supports
+    case-insensitive partial filtering on `description` and `code`, as well as
+    `begintime` and `endtime` bounds. Results can be sorted by `sort_by` and
+    `sort_order` (with `endtime=None` placed last) and paginated with `page` and `limit`.
+    """
+    item_count, alarms = await services.get_fiberhome_onu_alarms(
+        db=db,
+        olt_id=olt_id,
+        slot=slot,
+        pon=pon,
+        onu=onu,
+        page=page,
+        limit=limit,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        description=description,
+        code=code,
+        begintime=begintime,
+        endtime=endtime,
+    )
+    return schemas.ListOutSchema[schemas.FiberHomeONUAlarmOutSchema](
         data=alarms,
         meta=schemas.MetaOutSchema(page=page, limit=limit, item_count=item_count),
     )

@@ -12,6 +12,7 @@ from .datacom_service import (
     get_datacom_slots,
 )
 from .fiberhome_service import (
+    get_fiberhome_onu_alarms,
     get_fiberhome_onus,
     get_fiberhome_pon_alarms,
     get_fiberhome_pons,
@@ -25,6 +26,7 @@ __all__ = [
     "get_datacom_onus",
     "get_datacom_pons",
     "get_datacom_slots",
+    "get_fiberhome_onu_alarms",
     "get_fiberhome_onus",
     "get_fiberhome_pon_alarms",
     "get_fiberhome_pons",

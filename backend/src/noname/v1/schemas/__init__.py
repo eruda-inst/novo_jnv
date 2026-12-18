@@ -6,6 +6,7 @@ from .datacom_schema import (
     DatacomSlotOutSchema,
 )
 from .fiberhome_schema import (
+    FiberHomeONUAlarmOutSchema,
     FiberHomeONUOutSchema,
     FiberHomePONAlarmOutSchema,
     FiberHomePONOutSchema,
@@ -28,6 +29,7 @@ __all__ = [
     "DatacomONUOutSchema",
     "DatacomPONOutSchema",
     "DatacomSlotOutSchema",
+    "FiberHomeONUAlarmOutSchema",
     "FiberHomeONUOutSchema",
     "FiberHomePONAlarmOutSchema",
     "FiberHomePONOutSchema",
