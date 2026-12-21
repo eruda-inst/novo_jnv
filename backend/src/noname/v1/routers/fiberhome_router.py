@@ -13,6 +13,57 @@ type _ReadPermission = Annotated[
 
 
 @fiberhome_router.get(
+    path="/slots",
+    summary="List slots from a FiberHome OLT with filters, sorting, and pagination.",
+)
+async def get_slots(
+    db: utilities.DatabaseDependency,
+    _: _ReadPermission,
+    olt_id: utilities.OLT_IDQueryParameter,
+    page: utilities.PageQueryParameter = 1,
+    limit: utilities.LimitQueryParameter = 10,
+    sort_by: utilities.SortByQueryParameter[utilities.SortFiberHomeSlotsBy] = "id",
+    sort_order: utilities.SortOrderQueryParameter = "asc",
+    exist: Annotated[
+        str | None, Query(description="Partial filter by card presence status.")
+    ] = None,
+    config: Annotated[
+        str | None, Query(description="Partial filter by configured card type.")
+    ] = None,
+    detect: Annotated[
+        str | None, Query(description="Partial filter by detected card type.")
+    ] = None,
+    detail: Annotated[
+        str | None, Query(description="Partial filter by card status detail.")
+    ] = None,
+) -> schemas.ListOutSchema[schemas.FiberHomeSlotOutSchema]:
+    """
+    Retrieve a paginated list of slots from a FiberHome OLT.
+
+    Queries `showcard` via Telnet and supports case-insensitive partial filtering
+    on `exist`, `config`, `detect`, and `detail`. Results can be sorted by
+    `sort_by` and `sort_order` (defaulting to `id` ascending) and paginated with
+    `page` and `limit`.
+    """
+    item_count, slots = await services.get_fiberhome_slots(
+        db=db,
+        olt_id=olt_id,
+        page=page,
+        limit=limit,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        exist=exist,
+        config=config,
+        detect=detect,
+        detail=detail,
+    )
+    return schemas.ListOutSchema[schemas.FiberHomeSlotOutSchema](
+        data=slots,
+        meta=schemas.MetaOutSchema(page=page, limit=limit, item_count=item_count),
+    )
+
+
+@fiberhome_router.get(
     path="/pons",
     summary="List PONs from a FiberHome OLT with filters, sorting, and pagination.",
 )

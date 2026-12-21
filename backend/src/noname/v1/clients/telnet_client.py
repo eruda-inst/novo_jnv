@@ -100,11 +100,9 @@ class TelnetClient:
     async def send_command(
         self,
         command: str,
-        directory: str | None = None,
+        directory: str = "/",
     ) -> str:
-        if directory is not None:
-            await self.change_directory(directory)
-
+        await self.change_directory(directory)
         clean_command = command.strip()
         await self._write(f"{clean_command}\r\n")
         raw_output = await self._read_until(_PROMPT_TARGETS)
@@ -113,11 +111,9 @@ class TelnetClient:
     async def send_commands(
         self,
         commands: Sequence[str],
-        directory: str | None = None,
+        directory: str = "/",
     ) -> list[str]:
-        if directory is not None:
-            await self.change_directory(directory)
-
+        await self.change_directory(directory)
         return [await self.send_command(command) for command in commands]
 
     async def _connect(self) -> None:

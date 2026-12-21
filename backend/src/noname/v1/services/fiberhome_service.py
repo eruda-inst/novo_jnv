@@ -9,10 +9,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from noname.v1 import clients, cruds, models, schemas, utilities
 
+_SLOT_RE: Final[re.Pattern[str]] = re.compile(
+    r"(?i)\b(\d+)\s+(YES|NO)\s+(\w+)\s+(\w+)\s+(\S+)\b"
+)
+_PON_RE: Final[re.Pattern[str]] = re.compile(r"(\d+)\s+(\w+)")
 _ONU_RE: Final[re.Pattern[str]] = re.compile(
     r"(?:\d+)\s+(?:\d+)\s+(\d+)\s+(\S+)\s+(\w+)\s+(\d+)\s+(\w+)\s+(\S+)\s{0,}(\S+)?\s{0,}(\w+)?\s{0,}(\S+)?"
 )
-_PON_RE: Final[re.Pattern[str]] = re.compile(r"(\d+)\s+(\w+)")
 _PON_ALARM_RE: Final[re.Pattern[str]] = re.compile(
     r"(?:SLOT)\s+(\d+)\s+(?:PON)\s+(\d+)\s+(?:ONU)\s+(\d+)\s+(?:status\s+:)\s+(\w+\s{0,}\w{0,})"
 )
@@ -52,11 +55,7 @@ def _build_telnet_client(olt: models.OLTModel) -> clients.TelnetClient:
     )
 
 
-async def _run_command(
-    olt: models.OLTModel,
-    command: str,
-    directory: str | None = None,
-) -> str:
+async def _run_command(olt: models.OLTModel, command: str, directory: str = "/") -> str:
     client = _build_telnet_client(olt)
 
     try:
@@ -72,7 +71,7 @@ async def _run_command(
 async def _run_commands(
     olt: models.OLTModel,
     commands: Sequence[str],
-    directory: str | None = None,
+    directory: str = "/",
 ) -> list[str]:
     client = _build_telnet_client(olt)
 
@@ -84,6 +83,36 @@ async def _run_commands(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail=f"{type(exc).__name__}: {exc}",
         ) from exc
+
+
+def _sort_slots(
+    slots: list[schemas.FiberHomeSlotOutSchema],
+    sort_by: utilities.SortFiberHomeSlotsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.FiberHomeSlotOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "id":
+        return sorted(slots, key=lambda slot: slot.id, reverse=is_desc)
+
+    if sort_by == "exist":
+        return sorted(
+            slots, key=lambda slot: (slot.exist.lower(), slot.id), reverse=is_desc
+        )
+
+    if sort_by == "config":
+        return sorted(
+            slots, key=lambda slot: (slot.config.lower(), slot.id), reverse=is_desc
+        )
+
+    if sort_by == "detect":
+        return sorted(
+            slots, key=lambda slot: (slot.detect.lower(), slot.id), reverse=is_desc
+        )
+
+    return sorted(
+        slots, key=lambda slot: (slot.detail.lower(), slot.id), reverse=is_desc
+    )
 
 
 def _sort_pons(
@@ -223,6 +252,60 @@ def _sort_onu_alarms(
         reverse=is_desc,
     )
     return with_endtime + without_endtime
+
+
+async def get_fiberhome_slots(
+    db: AsyncSession,
+    olt_id: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortFiberHomeSlotsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    exist: str | None = None,
+    config: str | None = None,
+    detect: str | None = None,
+    detail: str | None = None,
+) -> tuple[NonNegativeInt, list[schemas.FiberHomeSlotOutSchema]]:
+    olt = await cruds.get_olt_by(db=db, id=olt_id)
+    output = await _run_command(olt=olt, command="showcard")
+    slots: list[schemas.FiberHomeSlotOutSchema] = []
+
+    for line in output.splitlines():
+        if (match := _SLOT_RE.search(line.strip())) is None:
+            continue
+
+        slots.append(
+            schemas.FiberHomeSlotOutSchema(
+                id=int(match.group(1)),
+                exist=match.group(2),
+                config=match.group(3),
+                detect=match.group(4),
+                detail=match.group(5),
+            )
+        )
+
+    if exist is not None and exist.strip():
+        exist_filter = exist.strip().lower()
+        slots = [slot for slot in slots if exist_filter in slot.exist.lower()]
+
+    if config is not None and config.strip():
+        config_filter = config.strip().lower()
+        slots = [slot for slot in slots if config_filter in slot.config.lower()]
+
+    if detect is not None and detect.strip():
+        detect_filter = detect.strip().lower()
+        slots = [slot for slot in slots if detect_filter in slot.detect.lower()]
+
+    if detail is not None and detail.strip():
+        detail_filter = detail.strip().lower()
+        slots = [slot for slot in slots if detail_filter in slot.detail.lower()]
+
+    slots = _sort_slots(slots=slots, sort_by=sort_by, sort_order=sort_order)
+    item_count = len(slots)
+    offset = (page - 1) * limit
+    paginated_slots = slots[offset : offset + limit]
+
+    return item_count, paginated_slots
 
 
 async def get_fiberhome_pons(

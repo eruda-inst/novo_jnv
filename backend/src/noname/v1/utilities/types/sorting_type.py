@@ -43,6 +43,8 @@ type SortDatacomONUsBy = Literal[
 type SortDatacomAlarmsBy = Literal["name", "time", "unstable", "severity"]
 
 
+type SortFiberHomeSlotsBy = Literal["id", "exist", "config", "detect", "detail"]
+
 type SortFiberHomePONsBy = Literal["id", "status"]
 
 type SortFiberHomeONUsBy = Literal[

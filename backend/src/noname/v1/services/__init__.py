@@ -16,6 +16,7 @@ from .fiberhome_service import (
     get_fiberhome_onus,
     get_fiberhome_pon_alarms,
     get_fiberhome_pons,
+    get_fiberhome_slots,
 )
 from .vsol_service import get_vsol_onus, get_vsol_pons
 
@@ -30,6 +31,7 @@ __all__ = [
     "get_fiberhome_onus",
     "get_fiberhome_pon_alarms",
     "get_fiberhome_pons",
+    "get_fiberhome_slots",
     "get_vsol_onus",
     "get_vsol_pons",
     "login",

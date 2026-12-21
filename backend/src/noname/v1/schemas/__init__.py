@@ -10,6 +10,7 @@ from .fiberhome_schema import (
     FiberHomeONUOutSchema,
     FiberHomePONAlarmOutSchema,
     FiberHomePONOutSchema,
+    FiberHomeSlotOutSchema,
 )
 from .meta_schema import ListOutSchema, MetaOutSchema
 from .olt_schema import OLTInSchema, OLTOutSchema, OLTUpdateSchema, get_fernet
@@ -33,6 +34,7 @@ __all__ = [
     "FiberHomeONUOutSchema",
     "FiberHomePONAlarmOutSchema",
     "FiberHomePONOutSchema",
+    "FiberHomeSlotOutSchema",
     "ListOutSchema",
     "MetaOutSchema",
     "OLTInSchema",

@@ -3,6 +3,24 @@ import datetime as dt
 from pydantic import BaseModel, Field, PositiveInt
 
 
+class FiberHomeSlotOutSchema(BaseModel):
+    id: PositiveInt = Field(description="Slot number.", examples=[1])
+    exist: str = Field(
+        description="Indicates whether a card is physically present in the slot.",
+        examples=["YES"],
+    )
+    config: str = Field(
+        description="Configured card type for the slot.", examples=["GCOB"]
+    )
+    detect: str = Field(
+        description="Detected card type in the slot.", examples=["GCOB"]
+    )
+    detail: str = Field(
+        description="Comparison detail between configured and detected card types.",
+        examples=["MATCH"],
+    )
+
+
 class FiberHomeONUOutSchema(BaseModel):
     id: PositiveInt = Field(description="ID of the ONU.", examples=[1])
     slot: PositiveInt = Field(
