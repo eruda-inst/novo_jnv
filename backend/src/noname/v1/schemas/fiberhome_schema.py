@@ -1,6 +1,8 @@
 import datetime as dt
 
-from pydantic import BaseModel, Field, PositiveInt
+from pydantic import BaseModel, Field, PositiveInt, field_serializer
+
+from noname.v1 import utilities
 
 
 class FiberHomeSlotOutSchema(BaseModel):
@@ -32,9 +34,14 @@ class FiberHomeONUOutSchema(BaseModel):
     onu_type: str = Field(
         description="Type or model of the ONU.", examples=["1234-05-A6"]
     )
-    st: str = Field(description="Status (ST) of the ONU.", examples=["A"])
+    st: utilities.FiberHomeONUSTCode = Field(
+        description="Status (ST) of the ONU.",
+        examples=[utilities.FiberHomeONUSTLabel.AUTHORIZED],
+    )
     lic: PositiveInt = Field(description="LIC of the ONU.", examples=[1234])
-    ost: str = Field(description="OST of the ONU.", examples=["up"])
+    ost: utilities.FiberHomeONUOSTCode = Field(
+        description="OST of the ONU.", examples=[utilities.FiberHomeONUOSTCode.UP]
+    )
     phy_id: str = Field(
         description="Physical ID of the ONU.", examples=["ABCdef123456"]
     )
@@ -60,6 +67,25 @@ class FiberHomeONUOutSchema(BaseModel):
         examples=["abcdefghi"],
     )
 
+    @field_serializer("st")
+    def label_st(
+        self, value: utilities.FiberHomeONUSTCode
+    ) -> utilities.FiberHomeONUSTLabel:
+        return {
+            utilities.FiberHomeONUSTCode.AUTHORIZED: utilities.FiberHomeONUSTLabel.AUTHORIZED,
+            utilities.FiberHomeONUSTCode.PREAUTHORIZED: utilities.FiberHomeONUSTLabel.PREAUTHORIZED,
+            utilities.FiberHomeONUSTCode.SYSTEM_RESERVED: utilities.FiberHomeONUSTLabel.SYSTEM_RESERVED,
+        }[value]
+
+    @field_serializer("ost")
+    def label_ost(
+        self, value: utilities.FiberHomeONUOSTCode
+    ) -> utilities.FiberHomeONUOSTLabel:
+        return {
+            utilities.FiberHomeONUOSTCode.UP: utilities.FiberHomeONUOSTLabel.UP,
+            utilities.FiberHomeONUOSTCode.DOWN: utilities.FiberHomeONUOSTLabel.DOWN,
+        }[value]
+
 
 class FiberHomePONOutSchema(BaseModel):
     id: PositiveInt = Field(description="PON port identifier.", examples=[1])
@@ -78,7 +104,7 @@ class FiberHomePONAlarmOutSchema(BaseModel):
     )
     onu: PositiveInt = Field(description="ONU number.", examples=[1234])
     status: str = Field(
-        description="Alarm status reported for the ONU.", examples=["ON"]
+        description="Alarm status reported for the ONU.", examples=["active"]
     )
 
 
@@ -92,7 +118,7 @@ class FiberHomeONUAlarmOutSchema(BaseModel):
     )
     onu: PositiveInt = Field(description="ONU number.", examples=[1234])
     description: str = Field(description="Alarm description.", examples=["LOS"])
-    code: PositiveInt = Field(description="Alarm code.", examples=[1001])
+    code: PositiveInt = Field(description="Alarm code.", examples=[12345])
     begintime: dt.datetime = Field(
         description="Alarm start timestamp.",
         examples=["2026-12-18T10:00:00"],

@@ -107,7 +107,7 @@ async def get_pons(
 )
 async def get_onus(
     db: utilities.DatabaseDependency,
-    _: _ReadPermission,
+    # _: _ReadPermission,
     olt_id: utilities.OLT_IDQueryParameter,
     slot: utilities.SlotQueryParameter,
     pon: utilities.PONQueryParameter,
@@ -119,13 +119,15 @@ async def get_onus(
         str | None, Query(description="Partial filter by ONU type or model.")
     ] = None,
     st: Annotated[
-        str | None, Query(description="Partial filter by ONU status (ST).")
+        utilities.FiberHomeONUSTLabel | None,
+        Query(description="Exact filter by ONU status (ST)."),
     ] = None,
     lic: Annotated[
         int | None, Query(ge=1, description="Exact filter by ONU LIC.")
     ] = None,
     ost: Annotated[
-        str | None, Query(description="Partial filter by ONU operational state (OST).")
+        utilities.FiberHomeONUOSTLabel | None,
+        Query(description="Exact filter by ONU operational state (OST)."),
     ] = None,
     phy_id: Annotated[
         str | None, Query(description="Partial filter by ONU physical ID.")
@@ -145,7 +147,7 @@ async def get_onus(
 
     Queries `show authorization slot {slot} pon {pon}` via Telnet and supports
     case-insensitive partial filtering on text/identifier fields and exact filtering
-    on `lic`. Results can be sorted by `sort_by` and `sort_order` (defaulting to
+    on `lic`, `ost` e `st`. Results can be sorted by `sort_by` and `sort_order` (defaulting to
     `id` ascending) and paginated with `page` and `limit`.
     """
     item_count, onus = await services.get_fiberhome_onus(

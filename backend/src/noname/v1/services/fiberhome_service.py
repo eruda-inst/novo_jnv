@@ -144,13 +144,13 @@ def _sort_onus(
         )
 
     if sort_by == "st":
-        return sorted(onus, key=lambda onu: (onu.st.lower(), onu.id), reverse=is_desc)
+        return sorted(onus, key=lambda onu: (onu.st, onu.id), reverse=is_desc)
 
     if sort_by == "lic":
         return sorted(onus, key=lambda onu: (onu.lic, onu.id), reverse=is_desc)
 
     if sort_by == "ost":
-        return sorted(onus, key=lambda onu: (onu.ost.lower(), onu.id), reverse=is_desc)
+        return sorted(onus, key=lambda onu: (onu.ost, onu.id), reverse=is_desc)
 
     if sort_by == "phy_id":
         with_phy_id = sorted(
@@ -355,14 +355,14 @@ async def get_fiberhome_onus(
     limit: PositiveInt,
     sort_by: utilities.SortFiberHomeONUsBy,
     sort_order: utilities.SortOrderQueryParameter,
-    onu_type: str | None,
-    st: str | None,
-    lic: PositiveInt | None,
-    ost: str | None,
-    phy_id: str | None,
-    phy_pwd: str | None,
-    logic_id: str | None,
-    logic_pwd: str | None,
+    onu_type: str | None = None,
+    st: utilities.FiberHomeONUSTLabel | None = None,
+    lic: PositiveInt | None = None,
+    ost: utilities.FiberHomeONUOSTLabel | None = None,
+    phy_id: str | None = None,
+    phy_pwd: str | None = None,
+    logic_id: str | None = None,
+    logic_pwd: str | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.FiberHomeONUOutSchema]]:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
     output = await _run_command(
@@ -380,9 +380,9 @@ async def get_fiberhome_onus(
                 pon=pon,
                 id=int(match.group(1)),
                 onu_type=match.group(2),
-                st=match.group(3),
+                st=utilities.FiberHomeONUSTCode(match.group(3)),
                 lic=int(match.group(4)),
-                ost=match.group(5),
+                ost=utilities.FiberHomeONUOSTCode(match.group(5)),
                 phy_id=match.group(6),
                 phy_pwd=match.group(7) if match.group(7) else None,
                 logic_id=match.group(8) if match.group(8) else None,
@@ -394,16 +394,25 @@ async def get_fiberhome_onus(
         onu_type_filter = onu_type.strip().lower()
         onus = [onu for onu in onus if onu_type_filter in onu.onu_type.lower()]
 
-    if st is not None and st.strip():
-        st_filter = st.strip().lower()
-        onus = [onu for onu in onus if st_filter in onu.st.lower()]
+    if st is not None:
+        st_map = {
+            utilities.FiberHomeONUSTLabel.AUTHORIZED: utilities.FiberHomeONUSTCode.AUTHORIZED,
+            utilities.FiberHomeONUSTLabel.PREAUTHORIZED: utilities.FiberHomeONUSTCode.PREAUTHORIZED,
+            utilities.FiberHomeONUSTLabel.SYSTEM_RESERVED: utilities.FiberHomeONUSTCode.SYSTEM_RESERVED,
+        }
+        st_filter = st_map[st]
+        onus = [onu for onu in onus if st_filter == onu.st]
 
     if lic is not None:
         onus = [onu for onu in onus if lic == onu.lic]
 
-    if ost is not None and ost.strip():
-        ost_filter = ost.strip().lower()
-        onus = [onu for onu in onus if ost_filter in onu.ost.lower()]
+    if ost is not None:
+        ost_map = {
+            utilities.FiberHomeONUOSTLabel.UP: utilities.FiberHomeONUOSTCode.UP,
+            utilities.FiberHomeONUOSTLabel.DOWN: utilities.FiberHomeONUOSTCode.DOWN,
+        }
+        ost_filter = ost_map[ost]
+        onus = [onu for onu in onus if ost_filter == onu.ost]
 
     if phy_id is not None and phy_id.strip():
         onu_phy_id_filter = phy_id.strip().lower()
