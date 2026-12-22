@@ -39,7 +39,7 @@ async def get_slots(
     """
     Retrieve a paginated list of slots from a Datacom OLT, optionally filtered and sorted.
 
-    Queries platform slots on the specified OLT and supports case-insensitive partial matching on `model` and `firmware_version`, as well as exact filtering on `role` and `status`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order, with null `role` values placed last), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Queries platform slots on the specified OLT and supports case-insensitive partial matching on `model` and `firmware_version`, as well as exact filtering on `role` and `status`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order, are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
     item_count, slots = await services.get_datacom_slots(
         db=db,
@@ -65,7 +65,7 @@ async def get_slots(
 )
 async def get_pons(
     db: utilities.DatabaseDependency,
-    # _: _ReadPermission,
+    _: _ReadPermission,
     olt_id: utilities.OLT_IDQueryParameter,
     slot: utilities.SlotQueryParameter,
     page: utilities.PageQueryParameter = 1,
@@ -133,17 +133,19 @@ async def get_onus(
         str | None, Query(description="Partial filter by serial number.")
     ] = None,
     oper_state: Annotated[
-        str | None, Query(description="Partial filter by operational state.")
+        utilities.UpDown | None,
+        Query(description="Exact filter by operational state."),
     ] = None,
     software_download_state: Annotated[
-        str | None, Query(description="Partial filter by software download state.")
+        utilities.DatacomONUSoftwareDownloadState | None,
+        Query(description="Exact filter by software download state."),
     ] = None,
     name: Annotated[str | None, Query(description="Partial filter by name.")] = None,
 ) -> schemas.ListOutSchema[schemas.DatacomONUOutSchema]:
     """
     Retrieve a paginated list of ONUs from a Datacom OLT, optionally filtered and sorted.
 
-    Queries ONUs on the specified slot and PON port and supports case-insensitive partial matching on `serial`, `oper_state`, `software_download_state`, and `name`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order, with null `software_download_state` and `name` values placed last), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Queries ONUs on the specified slot and PON port and supports case-insensitive partial matching on `serial` and `name`, as well as exact filtering on `oper_state` and `software_download_state`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order, with null `name` values placed last), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
     item_count, onus = await services.get_datacom_onus(
         db=db,

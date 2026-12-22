@@ -1,4 +1,8 @@
-from .datacom_type import DatacomSlotRole, DatacomSlotStatus
+from .datacom_type import (
+    DatacomONUSoftwareDownloadState,
+    DatacomSlotRole,
+    DatacomSlotStatus,
+)
 from .fiberhome_type import (
     FiberHomeONUOSTCode,
     FiberHomeONUOSTLabel,
@@ -54,4 +58,5 @@ __all__ = [
     "SortVSOLPONsBy",
     "UpDown",
     "Vendor",
+    "DatacomONUSoftwareDownloadState",
 ]

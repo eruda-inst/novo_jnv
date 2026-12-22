@@ -15,7 +15,7 @@ _PON_RE: Final[re.Pattern[str]] = re.compile(
     r"(\d+/\d+/\d+)\s+(\w+)\s+(\w+)\s+(\w+)\s+(\w+)\s+(\S+)"
 )
 _ONU_RE: Final[re.Pattern[str]] = re.compile(
-    r"(\d+/\d+/\d+)\s+(\d+)\s+(\w+)\s+(\w+)\s+(\w+)\s{0,}(\S{0,})"
+    r"(\d+/\d+/\d+)\s+(\d+)\s+(\w+)\s+(\w+)\s+(Download in progress(?:\s+\([^)]+\))?|Complete|None)(?:\s+(\S+))?"
 )
 _INFO_RE: Final[re.Pattern[str]] = re.compile(
     r"ONU Loss of signal|Signal loss of ONU|Receive dying gasp of ONU|Deactivate failure of ONU|Drift of (?:the )?window of ONU|Loss of GEM channel delineation|Loss of acknowledge with ONU|Loss of PLOAM for ONU|Loss of burst of ONU|Loss of frame of ONU|Loss of OMCC channel|Loss of PLOAM channel|Link mismatch of ONU|Auto provisioning fail|ONU auto provisioning fail|ONU down|The ONU has an internal problem/defect or ONU was disconnected from the PON link|ONU equipment failure|ONU password mismatch|ONU self-test failure|Physical equipment error of ONU|Remote defect indication of ONU|Signal degraded of ONU|Signal fail of ONU|Start-up failure of ONU|Transmission interference warning of ONU"
@@ -89,18 +89,9 @@ def _sort_datacom_slots(
         )
 
     if sort_by == "role":
-        with_role = sorted(
-            (slot for slot in slots if slot.role is not None),
-            key=lambda slot: ((slot.role or "").lower(), slot.id),
-            reverse=is_desc,
+        return sorted(
+            slots, key=lambda slot: (slot.role.lower(), slot.id), reverse=is_desc
         )
-        without_role = sorted(
-            (slot for slot in slots if slot.role is None),
-            key=lambda slot: slot.id,
-            reverse=is_desc,
-        )
-
-        return with_role + without_role
 
     if sort_by == "status":
         return sorted(
@@ -177,17 +168,11 @@ def _sort_datacom_onus(
         )
 
     if sort_by == "software_download_state":
-        with_software_download_state = sorted(
-            (onu for onu in onus if onu.software_download_state is not None),
-            key=lambda onu: ((onu.software_download_state or "").lower(), onu.id),
+        return sorted(
+            onus,
+            key=lambda onu: (onu.software_download_state.lower(), onu.id),
             reverse=is_desc,
         )
-        without_software_download_state = sorted(
-            (onu for onu in onus if onu.software_download_state is None),
-            key=lambda onu: onu.id,
-            reverse=is_desc,
-        )
-        return with_software_download_state + without_software_download_state
 
     with_name = sorted(
         (onu for onu in onus if onu.name is not None),
@@ -262,11 +247,7 @@ async def get_datacom_slots(
             schemas.DatacomSlotOutSchema(
                 id=int(match.group(1).split("/")[1]),
                 model=match.group(2),
-                role=(
-                    None
-                    if match.group(3).lower() == "none"
-                    else utilities.DatacomSlotRole(match.group(3))
-                ),
+                role=utilities.DatacomSlotRole(match.group(3)),
                 status=utilities.DatacomSlotStatus(match.group(4)),
                 firmware_version=match.group(5),
             )
@@ -377,8 +358,8 @@ async def get_datacom_onus(
     sort_by: utilities.SortDatacomONUsBy,
     sort_order: utilities.SortOrderQueryParameter,
     serial: str | None = None,
-    oper_state: str | None = None,
-    software_download_state: str | None = None,
+    oper_state: utilities.UpDown | None = None,
+    software_download_state: utilities.DatacomONUSoftwareDownloadState | None = None,
     name: str | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.DatacomONUOutSchema]]:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
@@ -397,11 +378,9 @@ async def get_datacom_onus(
                 pon=pon,
                 id=int(match.group(2)),
                 serial=match.group(3),
-                oper_state=match.group(4),
-                software_download_state=(
-                    None if match.group(5).lower() == "none" else match.group(5)
-                ),
-                name=match.group(6) if match.group(6) else None,
+                oper_state=utilities.UpDown(match.group(4)),
+                software_download_state=match.group(5),
+                name=match.group(6),
             )
         )
 
@@ -409,18 +388,25 @@ async def get_datacom_onus(
         serial_filter = serial.strip().lower()
         onus = [onu for onu in onus if serial_filter in onu.serial.lower()]
 
-    if oper_state is not None and oper_state.strip():
-        oper_state_filter = oper_state.strip().lower()
-        onus = [onu for onu in onus if oper_state_filter in onu.oper_state.lower()]
+    if oper_state is not None:
+        onus = [onu for onu in onus if onu.oper_state == oper_state]
 
-    if software_download_state is not None and software_download_state.strip():
-        software_download_state_filter = software_download_state.strip().lower()
-        onus = [
-            onu
-            for onu in onus
-            if onu.software_download_state is not None
-            and software_download_state_filter in onu.software_download_state.lower()
-        ]
+    if software_download_state is not None:
+        if (
+            software_download_state
+            == utilities.DatacomONUSoftwareDownloadState.IN_PROGRESS
+        ):
+            onus = [
+                onu
+                for onu in onus
+                if onu.software_download_state.startswith(software_download_state)
+            ]
+        else:
+            onus = [
+                onu
+                for onu in onus
+                if onu.software_download_state == software_download_state
+            ]
 
     if name is not None and name.strip():
         name_filter = name.strip().lower()

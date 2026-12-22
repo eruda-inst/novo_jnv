@@ -11,8 +11,7 @@ class DatacomSlotOutSchema(BaseModel):
     model: str = Field(
         description="Product model of the slot.", examples=["1GPON+1GX+1GT+1XS"]
     )
-    role: utilities.DatacomSlotRole | None = Field(
-        default=None,
+    role: utilities.DatacomSlotRole = Field(
         description="Operational role of the slot.",
         examples=[utilities.DatacomSlotRole.ACTIVE],
     )
@@ -68,13 +67,12 @@ class DatacomONUOutSchema(BaseModel):
         description="Serial number of the ONU.",
         examples=["ABCDEF123456"],
     )
-    oper_state: str = Field(
-        description="Operational state of the ONU.", examples=["Up"]
+    oper_state: utilities.UpDown = Field(
+        description="Operational state of the ONU.", examples=[utilities.UpDown.UP]
     )
-    software_download_state: str | None = Field(
-        default=None,
+    software_download_state: str = Field(
         description="Software download state of the ONU.",
-        examples=["abcdefgb"],
+        examples=["Download in progress (45%)"],
     )
     name: str | None = Field(
         default=None, description="Name of the ONU.", examples=["nameoftheonu"]

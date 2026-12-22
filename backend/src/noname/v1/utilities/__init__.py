@@ -9,6 +9,7 @@ from .common_router_parameters import (
     SortOrderQueryParameter,
 )
 from .types import (
+    DatacomONUSoftwareDownloadState,
     DatacomSlotRole,
     DatacomSlotStatus,
     EnabledDisabled,
@@ -78,4 +79,5 @@ __all__ = [
     "SortVSOLPONsBy",
     "UpDown",
     "Vendor",
+    "DatacomONUSoftwareDownloadState",
 ]
