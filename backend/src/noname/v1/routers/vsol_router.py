@@ -1,4 +1,5 @@
-from typing import Annotated
+import datetime as dt
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
@@ -115,5 +116,80 @@ async def get_onus(
     )
     return schemas.ListOutSchema[schemas.VSOLONUOutSchema](
         data=onus,
+        meta=schemas.MetaOutSchema(page=page, limit=limit, item_count=item_count),
+    )
+
+
+@vsol_router.get(
+    path="/alarms",
+    summary="List alarms from a V-SOL OLT with filters, sorting, and pagination.",
+)
+async def get_alarms(
+    db: utilities.DatabaseDependency,
+    # _: _ReadPermission,
+    olt_id: utilities.OLT_IDQueryParameter,
+    page: utilities.PageQueryParameter = 1,
+    limit: utilities.LimitQueryParameter = 10,
+    sort_by: utilities.SortByQueryParameter[utilities.SortVSOLAlarmsBy] = "severity",
+    sort_order: utilities.SortOrderQueryParameter = "asc",
+    start_date: Annotated[
+        dt.date | None, Query(description="Lower bound filter for alarm date.")
+    ] = None,
+    end_date: Annotated[
+        dt.date | None, Query(description="Upper bound filter for alarm date.")
+    ] = None,
+    start_time: Annotated[
+        dt.time | None, Query(description="Lower bound filter for alarm time.")
+    ] = None,
+    end_time: Annotated[
+        dt.time | None, Query(description="Upper bound filter for alarm time.")
+    ] = None,
+    severity: Annotated[
+        Literal["major", "critical", "warning", "notice", "all"],
+        Query(
+            description="Alarm severity level to query via syslog (`all` for all levels)."
+        ),
+    ] = "all",
+    event_type: Annotated[
+        str | None, Query(description="Partial filter by alarm event type.")
+    ] = None,
+    pon: utilities.PONQueryParameter | None = None,
+    onu: Annotated[int | None, Query(ge=1, description="Filter by ONU ID.")] = None,
+    serial: Annotated[
+        str | None, Query(description="Partial filter by ONU serial number.")
+    ] = None,
+    info: Annotated[
+        str | None, Query(description="Partial filter by alarm details.")
+    ] = None,
+    is_resolved: Annotated[
+        bool | None, Query(description="Filter by resolution status.")
+    ] = None,
+) -> schemas.ListOutSchema[schemas.VSOLAlarmOutSchema]:
+    """
+    Retrieve a paginated list of alarms from a V-SOL OLT, optionally filtered and sorted.
+
+    Queries syslog entries via `show syslog` (or `show syslog level <severity>`) and supports filtering by date/time range, ONU/PON identifiers, resolution status, and case-insensitive partial matching on `event_type`, `serial`, and `info`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `severity` in ascending order), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    """
+    item_count, alarms = await services.get_vsol_alarms(
+        db=db,
+        olt_id=olt_id,
+        page=page,
+        limit=limit,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        start_date=start_date,
+        end_date=end_date,
+        start_time=start_time,
+        end_time=end_time,
+        severity=severity,
+        event_type=event_type,
+        pon=pon,
+        onu=onu,
+        serial=serial,
+        info=info,
+        is_resolved=is_resolved,
+    )
+    return schemas.ListOutSchema[schemas.VSOLAlarmOutSchema](
+        data=alarms,
         meta=schemas.MetaOutSchema(page=page, limit=limit, item_count=item_count),
     )

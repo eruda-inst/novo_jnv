@@ -1,4 +1,46 @@
+import datetime as dt
+
 from pydantic import BaseModel, Field, PositiveInt
+
+
+class VSOLAlarmOutSchema(BaseModel):
+    date: dt.date = Field(
+        description="Date when the alarm occurred.", examples=["2026-12-31"]
+    )
+    time: dt.time = Field(
+        description="Time when the alarm occurred.", examples=["12:34:56"]
+    )
+    severity: str = Field(
+        description="Severity level of the alarm.", examples=["major"]
+    )
+    event_type: str = Field(
+        description="Event type of the alarm.", examples=["ONU Port Los"]
+    )
+    pon: PositiveInt | None = Field(
+        default=None,
+        description="ID of the PON port associated with the alarm.",
+        examples=[1],
+    )
+    onu: PositiveInt | None = Field(
+        default=None,
+        description="ID of the ONU associated with the alarm.",
+        examples=[12],
+    )
+    serial: str | None = Field(
+        default=None,
+        min_length=12,
+        max_length=12,
+        description="Serial number of the ONU associated with the alarm.",
+        examples=["ABCDefg12345"],
+    )
+    info: str | None = Field(
+        default=None,
+        description="Additional details about the alarm.",
+        examples=["LAN1 LINK DOWN"],
+    )
+    is_resolved: bool | None = Field(
+        default=None, description="Whether the alarm is resolved.", examples=[True]
+    )
 
 
 class VSOLPONOutSchema(BaseModel):

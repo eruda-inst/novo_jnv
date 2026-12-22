@@ -1,12 +1,21 @@
 import asyncio
+import datetime as dt
 import re
 from collections.abc import Sequence
 from typing import Final
 
 from fastapi import HTTPException, status
 from pydantic import NonNegativeInt, PositiveInt
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from noname.v1 import clients, cruds, models, schemas, utilities
+
+_ALARM_SEVERITY_ORDER: Final[dict[str, int]] = {
+    "critical": 0,
+    "major": 1,
+    "warning": 2,
+    "notice": 3,
+}
 
 _ONU_STATE_RE: Final[re.Pattern[str]] = re.compile(
     r"(\w+\d+/\d+:\d+)\s+(\w+)\s+(\w+)\s+(\w+)\s+(\S+)"
@@ -18,6 +27,10 @@ _ONU_INFO_RE: Final[re.Pattern[str]] = re.compile(
 
 _PON_RE: Final[re.Pattern[str]] = re.compile(
     r"(?m)^(?P<port>GPON0/[1-8])\s+(?P<desc>.*?)\s{2,}(?P<status>up|down)\s+(?P<duplex>\S*)\s+(?P<speed>\S*)\s+(?P<type>\S+)\s*$"
+)
+
+_ALARM_RE: Final[re.Pattern[str]] = re.compile(
+    r"(?aim)^(\d{4}/\d{2}/\d{2})[ \t]+(\d{2}:\d{2}:\d{2})[ \t]+(\w+)[ \t]{2,}(\w+(?:[ \t]\w+)*)[ \t]{2,}(?:PON[ \t]+(\d+/\d+)[ \t]*)?(?:ONU[ \t]+(\d+)[ \t]*)?(?:sn[ \t]+(\w+)[ \t]*)?(.+?)?[ \t]*$"
 )
 
 
@@ -207,6 +220,116 @@ def _sort_onus(
     return sorted(onus, key=lambda onu: (onu.mode.lower(), onu.id), reverse=is_desc)
 
 
+def _sort_alarms(
+    alarms: list[schemas.VSOLAlarmOutSchema],
+    sort_by: utilities.SortVSOLAlarmsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.VSOLAlarmOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "date":
+        return sorted(
+            alarms,
+            key=lambda alarm: (alarm.date, alarm.time),
+            reverse=is_desc,
+        )
+
+    if sort_by == "time":
+        return sorted(
+            alarms,
+            key=lambda alarm: (alarm.time, alarm.date),
+            reverse=is_desc,
+        )
+
+    if sort_by == "severity":
+        return sorted(
+            alarms,
+            key=lambda alarm: (
+                _ALARM_SEVERITY_ORDER.get(
+                    alarm.severity.lower(), len(_ALARM_SEVERITY_ORDER)
+                ),
+                alarm.date,
+                alarm.time,
+            ),
+            reverse=is_desc,
+        )
+
+    if sort_by == "event_type":
+        return sorted(
+            alarms,
+            key=lambda alarm: (alarm.event_type.lower(), alarm.date, alarm.time),
+            reverse=is_desc,
+        )
+
+    if sort_by == "pon":
+        with_pon = sorted(
+            (alarm for alarm in alarms if alarm.pon is not None),
+            key=lambda alarm: (alarm.pon, alarm.date, alarm.time),
+            reverse=is_desc,
+        )
+        without_pon = sorted(
+            (alarm for alarm in alarms if alarm.pon is None),
+            key=lambda alarm: (alarm.date, alarm.time),
+            reverse=is_desc,
+        )
+        return with_pon + without_pon
+
+    if sort_by == "onu":
+        with_onu = sorted(
+            (alarm for alarm in alarms if alarm.onu is not None),
+            key=lambda alarm: (alarm.onu, alarm.date, alarm.time),
+            reverse=is_desc,
+        )
+        without_onu = sorted(
+            (alarm for alarm in alarms if alarm.onu is None),
+            key=lambda alarm: (alarm.date, alarm.time),
+            reverse=is_desc,
+        )
+        return with_onu + without_onu
+
+    if sort_by == "serial":
+        with_serial = sorted(
+            (alarm for alarm in alarms if alarm.serial is not None),
+            key=lambda alarm: (
+                (alarm.serial or "").lower(),
+                alarm.date,
+                alarm.time,
+            ),
+            reverse=is_desc,
+        )
+        without_serial = sorted(
+            (alarm for alarm in alarms if alarm.serial is None),
+            key=lambda alarm: (alarm.date, alarm.time),
+            reverse=is_desc,
+        )
+        return with_serial + without_serial
+
+    if sort_by == "info":
+        with_info = sorted(
+            (alarm for alarm in alarms if alarm.info is not None),
+            key=lambda alarm: ((alarm.info or "").lower(), alarm.date, alarm.time),
+            reverse=is_desc,
+        )
+        without_info = sorted(
+            (alarm for alarm in alarms if alarm.info is None),
+            key=lambda alarm: (alarm.date, alarm.time),
+            reverse=is_desc,
+        )
+        return with_info + without_info
+
+    with_resolved = sorted(
+        (alarm for alarm in alarms if alarm.is_resolved is not None),
+        key=lambda alarm: (bool(alarm.is_resolved), alarm.date, alarm.time),
+        reverse=is_desc,
+    )
+    without_resolved = sorted(
+        (alarm for alarm in alarms if alarm.is_resolved is None),
+        key=lambda alarm: (alarm.date, alarm.time),
+        reverse=is_desc,
+    )
+    return with_resolved + without_resolved
+
+
 async def get_vsol_pons(
     db: utilities.DatabaseDependency,
     olt_id: PositiveInt,
@@ -367,3 +490,114 @@ async def get_vsol_onus(
     paginated_onus = onus[offset : offset + limit]
 
     return total_count, paginated_onus
+
+
+async def get_vsol_alarms(
+    db: AsyncSession,
+    olt_id: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortVSOLAlarmsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    start_date: dt.date | None = None,
+    end_date: dt.date | None = None,
+    start_time: dt.time | None = None,
+    end_time: dt.time | None = None,
+    severity: str | None = None,
+    event_type: str | None = None,
+    pon: PositiveInt | None = None,
+    onu: PositiveInt | None = None,
+    serial: str | None = None,
+    info: str | None = None,
+    is_resolved: bool | None = None,
+) -> tuple[NonNegativeInt, list[schemas.VSOLAlarmOutSchema]]:
+    olt = await cruds.get_olt_by(db=db, id=olt_id)
+    command = "show syslog" if severity == "all" else f"show syslog level {severity}"
+    output = await _run_command(olt=olt, command=command)
+    alarms: list[schemas.VSOLAlarmOutSchema] = []
+
+    for line in output.splitlines():
+        if (match := _ALARM_RE.search(line.strip())) is None:
+            continue
+
+        alarm_onu = int(match.group(6)) if match.group(6) is not None else None
+
+        alarms.append(
+            schemas.VSOLAlarmOutSchema(
+                date=dt.date.fromisoformat(match.group(1).replace("/", "-")),
+                time=dt.time.fromisoformat(match.group(2)),
+                severity=match.group(3),
+                event_type=match.group(4),
+                pon=int(match.group(5).split("/")[1])
+                if match.group(5) is not None
+                else None,
+                onu=alarm_onu,
+                serial=match.group(7) if match.group(7) is not None else None,
+                info=match.group(8) if match.group(8) is not None else None,
+            )
+        )
+
+    for alarm in alarms:
+        if alarm.onu is None:
+            continue
+        alarm.is_resolved = bool(
+            list(
+                filter(
+                    lambda eligible_alarm: (
+                        alarm.onu == eligible_alarm.onu
+                        and eligible_alarm.event_type == "ONU Online"
+                    ),
+                    alarms,
+                )
+            )
+        )
+
+    if start_date is not None:
+        alarms = [alarm for alarm in alarms if start_date < alarm.date]
+
+    if end_date is not None:
+        alarms = [alarm for alarm in alarms if end_date >= alarm.date]
+
+    if start_time is not None:
+        alarms = [alarm for alarm in alarms if start_time < alarm.time]
+
+    if end_time is not None:
+        alarms = [alarm for alarm in alarms if end_time >= alarm.time]
+
+    if event_type is not None and event_type.strip():
+        filter_event_type = event_type.strip().lower()
+        alarms = [
+            alarm for alarm in alarms if filter_event_type in alarm.event_type.lower()
+        ]
+
+    if pon is not None:
+        alarms = [alarm for alarm in alarms if pon == alarm.pon]
+
+    if onu is not None:
+        alarms = [alarm for alarm in alarms if onu == alarm.onu]
+
+    if serial is not None and serial.strip():
+        filter_serial = serial.strip().lower()
+        alarms = [
+            alarm
+            for alarm in alarms
+            if alarm.serial is not None and filter_serial in alarm.serial.lower()
+        ]
+
+    if info is not None and info.strip():
+        filter_info = info.strip().lower()
+        alarms = [
+            alarm
+            for alarm in alarms
+            if alarm.info is not None and filter_info in alarm.info.lower()
+        ]
+
+    if is_resolved is not None:
+        alarms = [alarm for alarm in alarms if alarm.is_resolved == is_resolved]
+
+    alarms = _sort_alarms(alarms=alarms, sort_by=sort_by, sort_order=sort_order)
+    total_count = len(alarms)
+    offset = (page - 1) * limit
+    paginated_alarms = alarms[offset : offset + limit]
+
+    return total_count, paginated_alarms

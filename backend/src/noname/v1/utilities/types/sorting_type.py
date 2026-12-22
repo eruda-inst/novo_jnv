@@ -70,3 +70,16 @@ type SortVSOLONUsBy = Literal[
     "profile",
     "mode",
 ]
+
+
+type SortVSOLAlarmsBy = Literal[
+    "date",
+    "time",
+    "severity",
+    "event_type",
+    "pon",
+    "onu",
+    "serial",
+    "info",
+    "is_resolved",
+]
