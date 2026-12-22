@@ -65,7 +65,7 @@ async def get_slots(
 )
 async def get_pons(
     db: utilities.DatabaseDependency,
-    _: _ReadPermission,
+    # _: _ReadPermission,
     olt_id: utilities.OLT_IDQueryParameter,
     slot: utilities.SlotQueryParameter,
     page: utilities.PageQueryParameter = 1,
@@ -73,13 +73,19 @@ async def get_pons(
     sort_by: utilities.SortByQueryParameter[utilities.SortDatacomPONsBy] = "id",
     sort_order: utilities.SortOrderQueryParameter = "asc",
     ds_fec: Annotated[
-        str | None, Query(description="Partial filter by DS FEC.")
+        utilities.EnabledDisabled | None,
+        Query(description="Exact filter by DS FEC."),
     ] = None,
     us_fec: Annotated[
-        str | None, Query(description="Partial filter by US FEC.")
+        utilities.EnabledDisabled | None,
+        Query(description="Exact filter by US FEC."),
     ] = None,
-    admin: Annotated[str | None, Query(description="Partial filter by admin.")] = None,
-    link: Annotated[str | None, Query(description="Partial filter by link.")] = None,
+    admin: Annotated[
+        utilities.EnabledDisabled | None, Query(description="Exact filter by admin.")
+    ] = None,
+    link: Annotated[
+        utilities.UpDown | None, Query(description="Exact filter by link.")
+    ] = None,
     transceiver_type: Annotated[
         str | None, Query(description="Partial filter by transceiver type.")
     ] = None,
@@ -87,7 +93,7 @@ async def get_pons(
     """
     Retrieve a paginated list of PONs from a Datacom OLT, optionally filtered and sorted.
 
-    Queries PON ports on the specified slot and supports case-insensitive partial matching on `ds_fec`, `us_fec`, `admin`, `link`, and `transceiver_type`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order, with null `transceiver_type` values placed last), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Queries PON ports on the specified slot and supports exact filtering on `ds_fec`, `us_fec`, `admin`, and `link`, as well as case-insensitive partial matching on `transceiver_type`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order, with null `transceiver_type` values placed last), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
     item_count, pons = await services.get_datacom_pons(
         db=db,

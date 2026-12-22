@@ -11,6 +11,7 @@ from .common_router_parameters import (
 from .types import (
     DatacomSlotRole,
     DatacomSlotStatus,
+    EnabledDisabled,
     FiberHomeONUOSTCode,
     FiberHomeONUOSTLabel,
     FiberHomeONUSTCode,
@@ -33,13 +34,19 @@ from .types import (
     SortVSOLAlarmsBy,
     SortVSOLONUsBy,
     SortVSOLPONsBy,
+    UpDown,
     Vendor,
 )
 
 __all__ = [
     "DatabaseDependency",
-    "DatacomSlotStatus",
+    "DatacomPONAdmin",
+    "DatacomPONDS_FEC",
+    "DatacomPONLink",
+    "DatacomPONUS_FEC",
     "DatacomSlotRole",
+    "DatacomSlotStatus",
+    "EnabledDisabled",
     "FiberHomeONUOSTCode",
     "FiberHomeONUOSTLabel",
     "FiberHomeONUSTCode",
@@ -69,5 +76,6 @@ __all__ = [
     "SortVSOLAlarmsBy",
     "SortVSOLONUsBy",
     "SortVSOLPONsBy",
+    "UpDown",
     "Vendor",
 ]

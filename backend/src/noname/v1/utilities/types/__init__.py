@@ -5,6 +5,7 @@ from .fiberhome_type import (
     FiberHomeONUSTCode,
     FiberHomeONUSTLabel,
 )
+from .misc_type import EnabledDisabled, UpDown
 from .olt_type import Port, Protocol, Vendor
 from .sorting_type import (
     SortDatacomAlarmsBy,
@@ -28,6 +29,7 @@ from .sorting_type import (
 __all__ = [
     "DatacomSlotRole",
     "DatacomSlotStatus",
+    "EnabledDisabled",
     "FiberHomeONUOSTCode",
     "FiberHomeONUOSTLabel",
     "FiberHomeONUSTCode",
@@ -50,5 +52,6 @@ __all__ = [
     "SortVSOLAlarmsBy",
     "SortVSOLONUsBy",
     "SortVSOLPONsBy",
+    "UpDown",
     "Vendor",
 ]

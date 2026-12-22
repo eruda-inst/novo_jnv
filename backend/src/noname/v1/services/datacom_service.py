@@ -307,10 +307,10 @@ async def get_datacom_pons(
     limit: PositiveInt,
     sort_by: utilities.SortDatacomPONsBy,
     sort_order: utilities.SortOrderQueryParameter,
-    ds_fec: str | None = None,
-    us_fec: str | None = None,
-    admin: str | None = None,
-    link: str | None = None,
+    ds_fec: utilities.EnabledDisabled | None = None,
+    us_fec: utilities.EnabledDisabled | None = None,
+    admin: utilities.EnabledDisabled | None = None,
+    link: utilities.UpDown | None = None,
     transceiver_type: str | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.DatacomPONOutSchema]]:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
@@ -327,31 +327,27 @@ async def get_datacom_pons(
             schemas.DatacomPONOutSchema(
                 slot=slot,
                 id=int(match.group(1).split("/")[2]),
-                ds_fec=match.group(2),
-                us_fec=match.group(3),
-                admin=match.group(4),
-                link=match.group(5),
-                transceiver_type=None
-                if match.group(6).upper() == "N/A"
-                else match.group(6),
+                ds_fec=utilities.EnabledDisabled(match.group(2)),
+                us_fec=utilities.EnabledDisabled(match.group(3)),
+                admin=utilities.EnabledDisabled(match.group(4)),
+                link=utilities.UpDown(match.group(5)),
+                transceiver_type=(
+                    None if match.group(6).upper() == "N/A" else match.group(6)
+                ),
             )
         )
 
-    if ds_fec is not None and ds_fec.strip():
-        ds_fec_filter = ds_fec.strip().lower()
-        pons = [pon for pon in pons if ds_fec_filter in pon.ds_fec.lower()]
+    if ds_fec is not None:
+        pons = [pon for pon in pons if pon.ds_fec == ds_fec]
 
-    if us_fec is not None and us_fec.strip():
-        us_fec_filter = us_fec.strip().lower()
-        pons = [pon for pon in pons if us_fec_filter in pon.us_fec.lower()]
+    if us_fec is not None:
+        pons = [pon for pon in pons if pon.us_fec == us_fec]
 
-    if admin is not None and admin.strip():
-        admin_filter = admin.strip().lower()
-        pons = [pon for pon in pons if admin_filter in pon.admin.lower()]
+    if admin is not None:
+        pons = [pon for pon in pons if pon.admin == admin]
 
-    if link is not None and link.strip():
-        link_filter = link.strip().lower()
-        pons = [pon for pon in pons if link_filter in pon.link.lower()]
+    if link is not None:
+        pons = [pon for pon in pons if pon.link == link]
 
     if transceiver_type is not None and transceiver_type.strip():
         transceiver_type_filter = transceiver_type.strip().lower()

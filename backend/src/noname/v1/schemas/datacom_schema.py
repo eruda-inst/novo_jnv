@@ -31,17 +31,21 @@ class DatacomPONOutSchema(BaseModel):
     slot: PositiveInt = Field(
         description="Slot number where the PON is connected.", examples=[12]
     )
-    ds_fec: str = Field(
-        description="Downstream FEC status of the PON port.", examples=["Enabled"]
+    ds_fec: utilities.EnabledDisabled = Field(
+        description="Downstream FEC status of the PON port.",
+        examples=[utilities.EnabledDisabled.ENABLED],
     )
-    us_fec: str = Field(
-        description="Upstream FEC status of the PON port.", examples=["Enabled"]
+    us_fec: utilities.EnabledDisabled = Field(
+        description="Upstream FEC status of the PON port.",
+        examples=[utilities.EnabledDisabled.ENABLED],
     )
-    admin: str = Field(
-        description="Administrative status of the PON port.", examples=["Enabled"]
+    admin: utilities.EnabledDisabled = Field(
+        description="Administrative status of the PON port.",
+        examples=[utilities.EnabledDisabled.ENABLED],
     )
-    link: str = Field(
-        description="Operational link status of the PON port.", examples=["Up"]
+    link: utilities.UpDown = Field(
+        description="Operational link status of the PON port.",
+        examples=[utilities.UpDown.UP],
     )
     transceiver_type: str | None = Field(
         default=None,
