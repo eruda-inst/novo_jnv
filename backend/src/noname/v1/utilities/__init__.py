@@ -9,6 +9,8 @@ from .common_router_parameters import (
     SortOrderQueryParameter,
 )
 from .types import (
+    DatacomSlotRole,
+    DatacomSlotStatus,
     FiberHomeONUOSTCode,
     FiberHomeONUOSTLabel,
     FiberHomeONUSTCode,
@@ -36,6 +38,8 @@ from .types import (
 
 __all__ = [
     "DatabaseDependency",
+    "DatacomSlotStatus",
+    "DatacomSlotRole",
     "FiberHomeONUOSTCode",
     "FiberHomeONUOSTLabel",
     "FiberHomeONUSTCode",

@@ -25,9 +25,12 @@ async def get_slots(
     sort_by: utilities.SortByQueryParameter[utilities.SortDatacomSlotsBy] = "id",
     sort_order: utilities.SortOrderQueryParameter = "asc",
     model: Annotated[str | None, Query(description="Partial filter by model.")] = None,
-    role: Annotated[str | None, Query(description="Partial filter by role.")] = None,
+    role: Annotated[
+        utilities.DatacomSlotRole | None, Query(description="Exact filter by role.")
+    ] = None,
     status: Annotated[
-        str | None, Query(description="Partial filter by status.")
+        utilities.DatacomSlotStatus | None,
+        Query(description="Exact filter by status."),
     ] = None,
     firmware_version: Annotated[
         str | None, Query(description="Partial filter by firmware version.")
@@ -36,7 +39,7 @@ async def get_slots(
     """
     Retrieve a paginated list of slots from a Datacom OLT, optionally filtered and sorted.
 
-    Queries platform slots on the specified OLT and supports case-insensitive partial matching on `model`, `role`, `status`, and `firmware_version`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Queries platform slots on the specified OLT and supports case-insensitive partial matching on `model` and `firmware_version`, as well as exact filtering on `role` and `status`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order, with null `role` values placed last), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
     item_count, slots = await services.get_datacom_slots(
         db=db,

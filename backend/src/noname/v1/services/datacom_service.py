@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from noname.v1 import clients, cruds, models, schemas, utilities
 
 _SLOT_RE: Final[re.Pattern[str]] = re.compile(
-    r"(\d+/\d+)\s+(\S+)\s+(\w+)\s+(\w+)\s+(\S+)"
+    r"(\d+/\d+)\s+(\S+)\s+(Master / Primary|Member / Slave|Standalone|Line Card|Standby|Active|None)\s+(\w+)\s+(\S+)"
 )
 _PON_RE: Final[re.Pattern[str]] = re.compile(
     r"(\d+/\d+/\d+)\s+(\w+)\s+(\w+)\s+(\w+)\s+(\w+)\s+(\S+)"
@@ -89,9 +89,18 @@ def _sort_datacom_slots(
         )
 
     if sort_by == "role":
-        return sorted(
-            slots, key=lambda slot: (slot.role.lower(), slot.id), reverse=is_desc
+        with_role = sorted(
+            (slot for slot in slots if slot.role is not None),
+            key=lambda slot: ((slot.role or "").lower(), slot.id),
+            reverse=is_desc,
         )
+        without_role = sorted(
+            (slot for slot in slots if slot.role is None),
+            key=lambda slot: slot.id,
+            reverse=is_desc,
+        )
+
+        return with_role + without_role
 
     if sort_by == "status":
         return sorted(
@@ -237,8 +246,8 @@ async def get_datacom_slots(
     sort_by: utilities.SortDatacomSlotsBy,
     sort_order: utilities.SortOrderQueryParameter,
     model: str | None = None,
-    role: str | None = None,
-    status: str | None = None,
+    role: utilities.DatacomSlotRole | None = None,
+    status: utilities.DatacomSlotStatus | None = None,
     firmware_version: str | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.DatacomSlotOutSchema]]:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
@@ -253,8 +262,12 @@ async def get_datacom_slots(
             schemas.DatacomSlotOutSchema(
                 id=int(match.group(1).split("/")[1]),
                 model=match.group(2),
-                role=match.group(3),
-                status=match.group(4),
+                role=(
+                    None
+                    if match.group(3).lower() == "none"
+                    else utilities.DatacomSlotRole(match.group(3))
+                ),
+                status=utilities.DatacomSlotStatus(match.group(4)),
                 firmware_version=match.group(5),
             )
         )
@@ -263,13 +276,11 @@ async def get_datacom_slots(
         model_filter = model.strip().lower()
         slots = [slot for slot in slots if model_filter in slot.model.lower()]
 
-    if role is not None and role.strip():
-        role_filter = role.strip().lower()
-        slots = [slot for slot in slots if role_filter in slot.role.lower()]
+    if role is not None:
+        slots = [slot for slot in slots if slot.role == role]
 
-    if status is not None and status.strip():
-        status_filter = status.strip().lower()
-        slots = [slot for slot in slots if status_filter in slot.status.lower()]
+    if status is not None:
+        slots = [slot for slot in slots if status == slot.status]
 
     if firmware_version is not None and firmware_version.strip():
         firmware_version_filter = firmware_version.strip().lower()

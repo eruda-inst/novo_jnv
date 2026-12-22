@@ -1,3 +1,4 @@
+from .datacom_type import DatacomSlotRole, DatacomSlotStatus
 from .fiberhome_type import (
     FiberHomeONUOSTCode,
     FiberHomeONUOSTLabel,
@@ -25,6 +26,8 @@ from .sorting_type import (
 )
 
 __all__ = [
+    "DatacomSlotRole",
+    "DatacomSlotStatus",
     "FiberHomeONUOSTCode",
     "FiberHomeONUOSTLabel",
     "FiberHomeONUSTCode",

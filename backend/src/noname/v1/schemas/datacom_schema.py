@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field, NonNegativeInt, PositiveInt, field_serializer
 
-from noname.v1 import config
+from noname.v1 import config, utilities
 
 
 class DatacomSlotOutSchema(BaseModel):
@@ -11,9 +11,14 @@ class DatacomSlotOutSchema(BaseModel):
     model: str = Field(
         description="Product model of the slot.", examples=["1GPON+1GX+1GT+1XS"]
     )
-    role: str = Field(description="Operational role of the slot.", examples=["Active"])
-    status: str = Field(
-        description="Operational status of the slot.", examples=["Ready"]
+    role: utilities.DatacomSlotRole | None = Field(
+        default=None,
+        description="Operational role of the slot.",
+        examples=[utilities.DatacomSlotRole.ACTIVE],
+    )
+    status: utilities.DatacomSlotStatus = Field(
+        description="Operational status of the slot.",
+        examples=[utilities.DatacomSlotStatus.READY],
     )
     firmware_version: str = Field(
         description="Firmware version running on the slot.",
