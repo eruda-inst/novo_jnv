@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from noname.v1 import clients, cruds, models, schemas, utilities
 
 _SLOT_RE: Final[re.Pattern[str]] = re.compile(
-    r"(?i)\b(\d+)\s+(YES|NO)\s+(\w+)\s+(\w+)\s+(\S+)\b"
+    r"(?ai)(\d+)[ \t]+(YES|---)[ \t]+(\S+)[ \t]+(\S+)[ \t]+(\S+)"
 )
 _PON_RE: Final[re.Pattern[str]] = re.compile(r"(\d+)\s+(\w+)")
 _ONU_RE: Final[re.Pattern[str]] = re.compile(
@@ -95,24 +95,32 @@ def _sort_slots(
     if sort_by == "id":
         return sorted(slots, key=lambda slot: slot.id, reverse=is_desc)
 
-    if sort_by == "exist":
-        return sorted(
-            slots, key=lambda slot: (slot.exist.lower(), slot.id), reverse=is_desc
+    def _sort_by_field(attr: str) -> list[schemas.FiberHomeSlotOutSchema]:
+        def _is_null(value: str | None) -> bool:
+            return value is None or value == "---"
+
+        with_value = sorted(
+            (slot for slot in slots if not _is_null(getattr(slot, attr))),
+            key=lambda slot: (str(getattr(slot, attr)).lower(), slot.id),
+            reverse=is_desc,
         )
+        without_value = sorted(
+            (slot for slot in slots if _is_null(getattr(slot, attr))),
+            key=lambda slot: slot.id,
+            reverse=is_desc,
+        )
+        return with_value + without_value
+
+    if sort_by == "exist":
+        return _sort_by_field("exist")
 
     if sort_by == "config":
-        return sorted(
-            slots, key=lambda slot: (slot.config.lower(), slot.id), reverse=is_desc
-        )
+        return _sort_by_field("config")
 
     if sort_by == "detect":
-        return sorted(
-            slots, key=lambda slot: (slot.detect.lower(), slot.id), reverse=is_desc
-        )
+        return _sort_by_field("detect")
 
-    return sorted(
-        slots, key=lambda slot: (slot.detail.lower(), slot.id), reverse=is_desc
-    )
+    return _sort_by_field("detail")
 
 
 def _sort_pons(
@@ -261,10 +269,10 @@ async def get_fiberhome_slots(
     limit: PositiveInt,
     sort_by: utilities.SortFiberHomeSlotsBy,
     sort_order: utilities.SortOrderQueryParameter,
-    exist: str | None = None,
-    config: str | None = None,
-    detect: str | None = None,
-    detail: str | None = None,
+    exist: utilities.FiberHomeSlotExist | None = None,
+    config: utilities.FiberHomeSlotConfig | None = None,
+    detect: utilities.FiberHomeSlotDetect | None = None,
+    detail: utilities.FiberHomeSlotDetail | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.FiberHomeSlotOutSchema]]:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
     output = await _run_command(olt=olt, command="showcard")
@@ -277,28 +285,24 @@ async def get_fiberhome_slots(
         slots.append(
             schemas.FiberHomeSlotOutSchema(
                 id=int(match.group(1)),
-                exist=match.group(2),
-                config=match.group(3),
-                detect=match.group(4),
-                detail=match.group(5),
+                exist=utilities.FiberHomeSlotExist(match.group(2)),
+                config=utilities.FiberHomeSlotConfig(match.group(3)),
+                detect=utilities.FiberHomeSlotDetect(match.group(4)),
+                detail=utilities.FiberHomeSlotDetail(match.group(5)),
             )
         )
 
-    if exist is not None and exist.strip():
-        exist_filter = exist.strip().lower()
-        slots = [slot for slot in slots if exist_filter in slot.exist.lower()]
+    if exist is not None:
+        slots = [slot for slot in slots if exist == slot.exist]
 
-    if config is not None and config.strip():
-        config_filter = config.strip().lower()
-        slots = [slot for slot in slots if config_filter in slot.config.lower()]
+    if config is not None:
+        slots = [slot for slot in slots if config == slot.config]
 
-    if detect is not None and detect.strip():
-        detect_filter = detect.strip().lower()
-        slots = [slot for slot in slots if detect_filter in slot.detect.lower()]
+    if detect is not None:
+        slots = [slot for slot in slots if detect == slot.detect]
 
-    if detail is not None and detail.strip():
-        detail_filter = detail.strip().lower()
-        slots = [slot for slot in slots if detail_filter in slot.detail.lower()]
+    if detail is not None:
+        slots = [slot for slot in slots if detail == slot.detail]
 
     slots = _sort_slots(slots=slots, sort_by=sort_by, sort_order=sort_order)
     item_count = len(slots)

@@ -1,4 +1,5 @@
 import datetime as dt
+from enum import StrEnum
 
 from pydantic import BaseModel, Field, PositiveInt, field_serializer
 
@@ -7,20 +8,32 @@ from noname.v1 import utilities
 
 class FiberHomeSlotOutSchema(BaseModel):
     id: PositiveInt = Field(description="Slot number.", examples=[1])
-    exist: str = Field(
+    exist: utilities.FiberHomeSlotExist | None = Field(
+        default=None,
         description="Indicates whether a card is physically present in the slot.",
-        examples=["YES"],
+        examples=[utilities.FiberHomeSlotExist.YES],
     )
-    config: str = Field(
-        description="Configured card type for the slot.", examples=["GCOB"]
+    config: utilities.FiberHomeSlotConfig | None = Field(
+        default=None,
+        description="Configured card type for the slot.",
+        examples=[utilities.FiberHomeSlotConfig.GCOB],
     )
-    detect: str = Field(
-        description="Detected card type in the slot.", examples=["GCOB"]
+    detect: utilities.FiberHomeSlotDetect | None = Field(
+        default=None,
+        description="Detected card type in the slot.",
+        examples=[utilities.FiberHomeSlotDetect.GCOB],
     )
-    detail: str = Field(
+    detail: utilities.FiberHomeSlotDetail | None = Field(
+        default=None,
         description="Comparison detail between configured and detected card types.",
-        examples=["MATCH"],
+        examples=[utilities.FiberHomeSlotDetail.MATCH],
     )
+
+    @field_serializer("exist", "config", "detect", "detail")
+    def convert_to_null(self, value: str) -> str | None:
+        if value != "---":
+            return value
+        return None
 
 
 class FiberHomeONUOutSchema(BaseModel):

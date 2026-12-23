@@ -25,25 +25,26 @@ async def get_slots(
     sort_by: utilities.SortByQueryParameter[utilities.SortFiberHomeSlotsBy] = "id",
     sort_order: utilities.SortOrderQueryParameter = "asc",
     exist: Annotated[
-        str | None, Query(description="Partial filter by card presence status.")
+        utilities.FiberHomeSlotExist | None,
+        Query(description="Exact filter by card presence status."),
     ] = None,
     config: Annotated[
-        str | None, Query(description="Partial filter by configured card type.")
+        utilities.FiberHomeSlotConfig | None,
+        Query(description="Exact filter by configured card type."),
     ] = None,
     detect: Annotated[
-        str | None, Query(description="Partial filter by detected card type.")
+        utilities.FiberHomeSlotDetect | None,
+        Query(description="Exact filter by detected card type."),
     ] = None,
     detail: Annotated[
-        str | None, Query(description="Partial filter by card status detail.")
+        utilities.FiberHomeSlotDetail | None,
+        Query(description="Exact filter by card status detail."),
     ] = None,
 ) -> schemas.ListOutSchema[schemas.FiberHomeSlotOutSchema]:
     """
-    Retrieve a paginated list of slots from a FiberHome OLT.
+    Retrieve a paginated list of slots from a FiberHome OLT, optionally filtered and sorted.
 
-    Queries `showcard` via Telnet and supports case-insensitive partial filtering
-    on `exist`, `config`, `detect`, and `detail`. Results can be sorted by
-    `sort_by` and `sort_order` (defaulting to `id` ascending) and paginated with
-    `page` and `limit`.
+    Queries card slots via Telnet (`showcard`) and supports exact filtering (including `---` for empty/null values) on `exist`, `config`, `detect`, and `detail`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order, with `---`/null values placed last), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
     item_count, slots = await services.get_fiberhome_slots(
         db=db,
@@ -107,7 +108,7 @@ async def get_pons(
 )
 async def get_onus(
     db: utilities.DatabaseDependency,
-    # _: _ReadPermission,
+    _: _ReadPermission,
     olt_id: utilities.OLT_IDQueryParameter,
     slot: utilities.SlotQueryParameter,
     pon: utilities.PONQueryParameter,

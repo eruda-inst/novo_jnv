@@ -1,6 +1,40 @@
 from enum import StrEnum
 
 
+class FiberHomeSlotExist(StrEnum):
+    YES = "YES"
+    NULL = "---"
+
+
+class FiberHomeSlotConfig(StrEnum):
+    GCOB = "GCOB"
+    GC8B = "GC8B"
+    HSWA = "HSWA"
+    HU1A = "HU1A"
+    FAN = "FAN"
+    PWR = "PWR"
+    NULL = "---"
+
+
+class FiberHomeSlotDetect(StrEnum):
+    GCOB = "GCOB"
+    GC8B = "GC8B"
+    HSWA = "HSWA"
+    HU1A = "HU1A"
+    FAN = "FAN"
+    PWR = "PWR"
+    POWER = "POWER"
+    NULL = "---"
+
+
+class FiberHomeSlotDetail(StrEnum):
+    MATCH = "MATCH"
+    NO_MATCH = "NO_MATCH"
+    MATCH_M = "MATCH/M"
+    MATCH_S = "MATCH/S"
+    NULL = "---"
+
+
 class FiberHomeONUSTCode(StrEnum):
     AUTHORIZED = "A"
     PREAUTHORIZED = "P"

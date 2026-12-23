@@ -126,7 +126,7 @@ async def get_onus(
 )
 async def get_alarms(
     db: utilities.DatabaseDependency,
-    # _: _ReadPermission,
+    _: _ReadPermission,
     olt_id: utilities.OLT_IDQueryParameter,
     page: utilities.PageQueryParameter = 1,
     limit: utilities.LimitQueryParameter = 10,

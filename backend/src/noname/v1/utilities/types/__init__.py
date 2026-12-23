@@ -11,6 +11,10 @@ from .fiberhome_type import (
     FiberHomeONUOSTLabel,
     FiberHomeONUSTCode,
     FiberHomeONUSTLabel,
+    FiberHomeSlotConfig,
+    FiberHomeSlotDetail,
+    FiberHomeSlotDetect,
+    FiberHomeSlotExist,
 )
 from .misc_type import EnabledDisabled, UpDown
 from .olt_type import Port, Protocol, Vendor
@@ -45,6 +49,10 @@ __all__ = [
     "FiberHomeONUOSTLabel",
     "FiberHomeONUSTCode",
     "FiberHomeONUSTLabel",
+    "FiberHomeSlotConfig",
+    "FiberHomeSlotDetail",
+    "FiberHomeSlotDetect",
+    "FiberHomeSlotExist",
     "Port",
     "Protocol",
     "SortDatacomAlarmsBy",
