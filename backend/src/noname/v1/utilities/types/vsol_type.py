@@ -1,0 +1,40 @@
+from enum import StrEnum
+
+
+class VSOLPONStatus(StrEnum):
+    UP = "up"
+    DOWN = "down"
+
+
+class VSOLPONType(StrEnum):
+    GPON = "GPON"
+    EPON = "EPON"
+    XGSPON = "XGSPON"
+    XGPON = "XGPON"
+    GPON_ONUID = "GPON-ONUID"
+    BASE100_FX = "100Base-FX"
+    BASE1000_X = "1000Base-X"
+    BASE1000_SX_LX = "1000Base-SX/LX"
+    G10E_SFP_PLUS = "10GE SFP+"
+    G10BASE_SR_LR = "10GBase-SR/LR"
+    BASE10_T = "10Base-T"
+    BASE100_TX = "100Base-TX"
+    BASE1000_T = "1000Base-T"
+    G10BASE_T = "10GBase-T"
+
+
+class VSOLPONDuplex(StrEnum):
+    FULL = "Full"
+    HALF = "Half"
+    AUTO = "auto"
+
+
+class VSOLPONSpeed(StrEnum):
+    M10 = "10M"
+    M100 = "100M"
+    M1000 = "1000M"
+    G1 = "1G"
+    M2500 = "2500M"
+    M10000 = "10000M"
+    G10 = "10G"
+    AUTO = "auto"

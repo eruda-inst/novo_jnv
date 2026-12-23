@@ -47,6 +47,10 @@ from .types import (
     SortVSOLPONsBy,
     UpDown,
     Vendor,
+    VSOLPONDuplex,
+    VSOLPONSpeed,
+    VSOLPONStatus,
+    VSOLPONType,
 )
 
 __all__ = [
@@ -95,5 +99,9 @@ __all__ = [
     "SortVSOLONUsBy",
     "SortVSOLPONsBy",
     "UpDown",
+    "VSOLPONDuplex",
+    "VSOLPONSpeed",
+    "VSOLPONStatus",
+    "VSOLPONType",
     "Vendor",
 ]

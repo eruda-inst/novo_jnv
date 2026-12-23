@@ -144,14 +144,12 @@ def _sort_pons(
         return with_description + without_description
 
     if sort_by == "status":
-        return sorted(
-            pons, key=lambda pon: (pon.status.lower(), pon.id), reverse=is_desc
-        )
+        return sorted(pons, key=lambda pon: (pon.status, pon.id), reverse=is_desc)
 
     if sort_by == "duplex":
         with_duplex = sorted(
             (pon for pon in pons if pon.duplex is not None),
-            key=lambda pon: ((pon.duplex or "").lower(), pon.id),
+            key=lambda pon: (pon.duplex, pon.id),
             reverse=is_desc,
         )
         without_duplex = sorted(
@@ -164,7 +162,7 @@ def _sort_pons(
     if sort_by == "speed":
         with_speed = sorted(
             (pon for pon in pons if pon.speed is not None),
-            key=lambda pon: ((pon.speed or "").lower(), pon.id),
+            key=lambda pon: (pon.speed, pon.id),
             reverse=is_desc,
         )
         without_speed = sorted(
@@ -174,7 +172,7 @@ def _sort_pons(
         )
         return with_speed + without_speed
 
-    return sorted(pons, key=lambda pon: (pon.type.lower(), pon.id), reverse=is_desc)
+    return sorted(pons, key=lambda pon: (pon.type, pon.id), reverse=is_desc)
 
 
 def _sort_onus(
@@ -338,10 +336,10 @@ async def get_vsol_pons(
     sort_by: utilities.SortVSOLPONsBy,
     sort_order: utilities.SortOrderQueryParameter,
     description: str | None = None,
-    status: str | None = None,
-    duplex: str | None = None,
-    speed: str | None = None,
-    type: str | None = None,
+    status: utilities.VSOLPONStatus | None = None,
+    duplex: utilities.VSOLPONDuplex | None = None,
+    speed: utilities.VSOLPONSpeed | None = None,
+    type: utilities.VSOLPONType | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.VSOLPONOutSchema]]:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
     output = await _run_command(olt=olt, command="show interface brief")
@@ -355,10 +353,14 @@ async def get_vsol_pons(
             schemas.VSOLPONOutSchema(
                 id=int(match.group(1).split("/")[1]),
                 description=match.group(2) if match.group(2) else None,
-                status=match.group(3),
-                duplex=match.group(4) if match.group(4) else None,
-                speed=match.group(5) if match.group(5) else None,
-                type=match.group(6),
+                status=utilities.VSOLPONStatus(match.group(3)),
+                duplex=utilities.VSOLPONDuplex(match.group(4))
+                if match.group(4)
+                else None,
+                speed=utilities.VSOLPONSpeed(match.group(5))
+                if match.group(5)
+                else None,
+                type=utilities.VSOLPONType(match.group(6)),
             )
         )
 
@@ -371,29 +373,17 @@ async def get_vsol_pons(
             and description_filter in pon.description.lower()
         ]
 
-    if status is not None and status.strip():
-        status_filter = status.strip().lower()
-        pons = [pon for pon in pons if status_filter in pon.status.lower()]
+    if status is not None:
+        pons = [pon for pon in pons if status == pon.status]
 
-    if duplex is not None and duplex.strip():
-        duplex_filter = duplex.strip().lower()
-        pons = [
-            pon
-            for pon in pons
-            if pon.duplex is not None and duplex_filter in pon.duplex.lower()
-        ]
+    if duplex is not None:
+        pons = [pon for pon in pons if pon.duplex is not None and duplex == pon.duplex]
 
-    if speed is not None and speed.strip():
-        speed_filter = speed.strip().lower()
-        pons = [
-            pon
-            for pon in pons
-            if pon.speed is not None and speed_filter in pon.speed.lower()
-        ]
+    if speed is not None:
+        pons = [pon for pon in pons if pon.speed is not None and speed == pon.speed]
 
-    if type is not None and type.strip():
-        type_filter = type.strip().lower()
-        pons = [pon for pon in pons if type_filter in pon.type.lower()]
+    if type is not None:
+        pons = [pon for pon in pons if type == pon.type]
 
     pons = _sort_pons(pons=pons, sort_by=sort_by, sort_order=sort_order)
     total_count = len(pons)

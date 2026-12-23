@@ -26,22 +26,30 @@ async def get_pons(
         str | None, Query(description="Partial filter by port description.")
     ] = None,
     status: Annotated[
-        str | None, Query(description="Partial filter by operational status.")
+        utilities.VSOLPONStatus | None,
+        Query(description="Exact filter by operational status."),
     ] = None,
     duplex: Annotated[
-        str | None, Query(description="Partial filter by duplex mode.")
+        utilities.VSOLPONDuplex | None,
+        Query(description="Exact filter by duplex mode."),
     ] = None,
     speed: Annotated[
-        str | None, Query(description="Partial filter by port speed.")
+        utilities.VSOLPONSpeed | None,
+        Query(description="Exact filter by port speed."),
     ] = None,
     type: Annotated[
-        str | None, Query(description="Partial filter by interface type.")
+        utilities.VSOLPONType | None,
+        Query(description="Exact filter by interface type."),
     ] = None,
 ) -> schemas.ListOutSchema[schemas.VSOLPONOutSchema]:
     """
     Retrieve a paginated list of PON ports from a V-SOL OLT, optionally filtered and sorted.
 
-    Queries PON interfaces via `show interface brief` and supports case-insensitive partial matching on `description`, `status`, `duplex`, `speed`, and `type`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Queries interface details via `show interface brief` and supports case-insensitive
+    partial matching on `description` as well as exact filtering on `status`, `duplex`,
+    `speed`, and `type`. Results can be sorted by `sort_by` and `sort_order` (defaulting
+    to `id` in ascending order), are paginated using `page` and `limit`, and the response
+    includes metadata with the total item count.
     """
     item_count, pons = await services.get_vsol_pons(
         db=db,
@@ -58,7 +66,7 @@ async def get_pons(
     )
     return schemas.ListOutSchema[schemas.VSOLPONOutSchema](
         data=pons,
-        meta=schemas.MetaOutSchema(page=1, limit=1, item_count=item_count),
+        meta=schemas.MetaOutSchema(page=page, limit=limit, item_count=item_count),
     )
 
 
