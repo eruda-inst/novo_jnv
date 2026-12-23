@@ -84,13 +84,16 @@ async def get_onus(
     sort_by: utilities.SortByQueryParameter[utilities.SortVSOLONUsBy] = "id",
     sort_order: utilities.SortOrderQueryParameter = "asc",
     admin_state: Annotated[
-        str | None, Query(description="Partial filter by admin state.")
+        utilities.VSOLONUEnableDisable | None,
+        Query(description="Exact filter by admin state."),
     ] = None,
     omcc_state: Annotated[
-        str | None, Query(description="Partial filter by OMCC state.")
+        utilities.VSOLONUEnableDisable | None,
+        Query(description="Exact filter by OMCC state."),
     ] = None,
     phase_state: Annotated[
-        str | None, Query(description="Partial filter by phase state.")
+        utilities.VSOLONUPhaseState | None,
+        Query(description="Exact filter by phase state."),
     ] = None,
     channel: Annotated[
         str | None, Query(description="Partial filter by channel.")
@@ -99,12 +102,19 @@ async def get_onus(
     profile: Annotated[
         str | None, Query(description="Partial filter by profile.")
     ] = None,
-    mode: Annotated[str | None, Query(description="Partial filter by mode.")] = None,
+    mode: Annotated[
+        utilities.VSOLONUMode | None, Query(description="Exact filter by mode.")
+    ] = None,
 ) -> schemas.ListOutSchema[schemas.VSOLONUOutSchema]:
     """
     Retrieve a paginated list of ONUs from a V-SOL OLT, optionally filtered and sorted.
 
-    Queries ONUs on the specified PON port and supports case-insensitive partial matching on `admin_state`, `omcc_state`, `phase_state`, `channel`, `model`, `profile` and `mode`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Queries ONU state and info via `show onu state <pon>` and `show onu info <pon>`,
+    supporting exact filtering on `admin_state`, `omcc_state`, `phase_state`, and
+    `mode`, as well as case-insensitive partial matching on `channel`, `model`, and
+    `profile`. Results can be sorted by `sort_by` and `sort_order` (defaulting to
+    `id` in ascending order), are paginated using `page` and `limit`, and the response
+    includes metadata with the total item count.
     """
     item_count, onus = await services.get_vsol_onus(
         db=db,

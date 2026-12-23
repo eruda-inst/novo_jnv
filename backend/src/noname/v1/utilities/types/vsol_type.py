@@ -38,3 +38,24 @@ class VSOLPONSpeed(StrEnum):
     M10000 = "10000M"
     G10 = "10G"
     AUTO = "auto"
+
+
+class VSOLONUEnableDisable(StrEnum):
+    ENABLE = "enable"
+    DISABLE = "disable"
+
+
+class VSOLONUPhaseState(StrEnum):
+    WORKING = "working"
+    OFFLINE = "offline"
+    DYINGGASP = "dyinggasp"
+    CONFIG_FAIL = "configFail"
+
+
+class VSOLONUMode(StrEnum):
+    SN = "sn"
+    LOID = "loid"
+    PASSWORD = "password"
+    PWD = "pwd"
+    SN_PWD = "sn-pwd"
+    LOID_PWD = "loid-pwd"

@@ -38,7 +38,15 @@ from .sorting_type import (
     SortVSOLONUsBy,
     SortVSOLPONsBy,
 )
-from .vsol_type import VSOLPONDuplex, VSOLPONSpeed, VSOLPONStatus, VSOLPONType
+from .vsol_type import (
+    VSOLONUEnableDisable,
+    VSOLONUMode,
+    VSOLONUPhaseState,
+    VSOLPONDuplex,
+    VSOLPONSpeed,
+    VSOLPONStatus,
+    VSOLPONType,
+)
 
 __all__ = [
     "DatacomAlarmName",
@@ -78,6 +86,9 @@ __all__ = [
     "SortVSOLONUsBy",
     "SortVSOLPONsBy",
     "UpDown",
+    "VSOLONUEnableDisable",
+    "VSOLONUMode",
+    "VSOLONUPhaseState",
     "VSOLPONDuplex",
     "VSOLPONSpeed",
     "VSOLPONStatus",

@@ -186,19 +186,13 @@ def _sort_onus(
         return sorted(onus, key=lambda onu: onu.id, reverse=is_desc)
 
     if sort_by == "admin_state":
-        return sorted(
-            onus, key=lambda onu: (onu.admin_state.lower(), onu.id), reverse=is_desc
-        )
+        return sorted(onus, key=lambda onu: (onu.admin_state, onu.id), reverse=is_desc)
 
     if sort_by == "omcc_state":
-        return sorted(
-            onus, key=lambda onu: (onu.omcc_state.lower(), onu.id), reverse=is_desc
-        )
+        return sorted(onus, key=lambda onu: (onu.omcc_state, onu.id), reverse=is_desc)
 
     if sort_by == "phase_state":
-        return sorted(
-            onus, key=lambda onu: (onu.phase_state.lower(), onu.id), reverse=is_desc
-        )
+        return sorted(onus, key=lambda onu: (onu.phase_state, onu.id), reverse=is_desc)
 
     if sort_by == "channel":
         return sorted(
@@ -215,7 +209,7 @@ def _sort_onus(
             onus, key=lambda onu: (onu.profile.lower(), onu.id), reverse=is_desc
         )
 
-    return sorted(onus, key=lambda onu: (onu.mode.lower(), onu.id), reverse=is_desc)
+    return sorted(onus, key=lambda onu: (onu.mode, onu.id), reverse=is_desc)
 
 
 def _sort_alarms(
@@ -401,13 +395,13 @@ async def get_vsol_onus(
     limit: PositiveInt,
     sort_by: utilities.SortVSOLONUsBy,
     sort_order: utilities.SortOrderQueryParameter,
-    admin_state: str | None = None,
-    omcc_state: str | None = None,
-    phase_state: str | None = None,
+    admin_state: utilities.VSOLONUEnableDisable | None = None,
+    omcc_state: utilities.VSOLONUEnableDisable | None = None,
+    phase_state: utilities.VSOLONUPhaseState | None = None,
     channel: str | None = None,
     model: str | None = None,
     profile: str | None = None,
-    mode: str | None = None,
+    mode: utilities.VSOLONUMode | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.VSOLONUOutSchema]]:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
 
@@ -436,27 +430,24 @@ async def get_vsol_onus(
         onus.append(
             schemas.VSOLONUOutSchema(
                 id=int(state_fields[0].split(":")[1]),
-                admin_state=state_fields[1],
-                omcc_state=state_fields[2],
-                phase_state=state_fields[3],
+                admin_state=utilities.VSOLONUEnableDisable(state_fields[1]),
+                omcc_state=utilities.VSOLONUEnableDisable(state_fields[2]),
+                phase_state=utilities.VSOLONUPhaseState(state_fields[3]),
                 channel=state_fields[4],
                 model=info_fields[1],
                 profile=info_fields[2],
-                mode=info_fields[3],
+                mode=utilities.VSOLONUMode(info_fields[3]),
             )
         )
 
-    if admin_state is not None and admin_state.strip():
-        admin_state_filter = admin_state.strip().lower()
-        onus = [onu for onu in onus if admin_state_filter in onu.admin_state.lower()]
+    if admin_state is not None:
+        onus = [onu for onu in onus if admin_state == onu.admin_state]
 
-    if omcc_state is not None and omcc_state.strip():
-        omcc_state_filter = omcc_state.strip().lower()
-        onus = [onu for onu in onus if omcc_state_filter in onu.omcc_state.lower()]
+    if omcc_state is not None:
+        onus = [onu for onu in onus if omcc_state == onu.omcc_state]
 
-    if phase_state is not None and phase_state.strip():
-        phase_state_filter = phase_state.strip().lower()
-        onus = [onu for onu in onus if phase_state_filter in onu.phase_state.lower()]
+    if phase_state is not None:
+        onus = [onu for onu in onus if phase_state == onu.phase_state]
 
     if channel is not None and channel.strip():
         channel_filter = channel.strip().lower()
@@ -470,9 +461,8 @@ async def get_vsol_onus(
         profile_filter = profile.strip().lower()
         onus = [onu for onu in onus if profile_filter in onu.profile.lower()]
 
-    if mode is not None and mode.strip():
-        mode_filter = mode.strip().lower()
-        onus = [onu for onu in onus if mode_filter in onu.mode.lower()]
+    if mode is not None:
+        onus = [onu for onu in onus if mode == onu.mode]
 
     onus = _sort_onus(onus=onus, sort_by=sort_by, sort_order=sort_order)
     total_count = len(onus)

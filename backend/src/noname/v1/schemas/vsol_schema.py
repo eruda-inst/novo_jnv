@@ -34,12 +34,17 @@ class VSOLPONOutSchema(BaseModel):
 
 class VSOLONUOutSchema(BaseModel):
     id: PositiveInt = Field(description="ID of the ONU.", examples=[1])
-    admin_state: str = Field(
-        description="Administrative state of the ONU.", examples=["enable"]
+    admin_state: utilities.VSOLONUEnableDisable = Field(
+        description="Administrative state of the ONU.",
+        examples=[utilities.VSOLONUEnableDisable.ENABLE],
     )
-    omcc_state: str = Field(description="OMCC state of the ONU.", examples=["enable"])
-    phase_state: str = Field(
-        description="Phase state of the ONU.", examples=["working"]
+    omcc_state: utilities.VSOLONUEnableDisable = Field(
+        description="OMCC state of the ONU.",
+        examples=[utilities.VSOLONUEnableDisable.ENABLE],
+    )
+    phase_state: utilities.VSOLONUPhaseState = Field(
+        description="Phase state of the ONU.",
+        examples=[utilities.VSOLONUPhaseState.WORKING],
     )
     channel: str = Field(
         description="Channel (serial number) of the ONU.",
@@ -49,7 +54,9 @@ class VSOLONUOutSchema(BaseModel):
     )
     model: str = Field(description="Model of the ONU.", examples=["AB123"])
     profile: str = Field(description="Profile of the ONU.", examples=["default"])
-    mode: str = Field(description="Mode of the ONU.", examples=["sn"])
+    mode: utilities.VSOLONUMode = Field(
+        description="Mode of the ONU.", examples=[utilities.VSOLONUMode.SN]
+    )
 
 
 class VSOLAlarmOutSchema(BaseModel):
