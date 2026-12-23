@@ -55,3 +55,10 @@ class FiberHomeONUOSTCode(StrEnum):
 class FiberHomeONUOSTLabel(StrEnum):
     UP = "Up"
     DOWN = "Down"
+
+
+class FiberHomePONAlarmStatus(StrEnum):
+    ACTIVE = "active"
+    INACTIVE = "inactive"
+    LINK_LOSS = "link loss"
+    POWER_DOWN = "power down"

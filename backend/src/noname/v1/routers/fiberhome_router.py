@@ -193,14 +193,15 @@ async def get_pon_alarms(
     sort_by: utilities.SortByQueryParameter[utilities.SortFiberHomePONAlarmsBy] = "onu",
     sort_order: utilities.SortOrderQueryParameter = "asc",
     status: Annotated[
-        str | None, Query(description="Partial filter by ONU alarm status.")
+        utilities.FiberHomePONAlarmStatus | None,
+        Query(description="Exact filter by ONU alarm status."),
     ] = None,
 ) -> schemas.ListOutSchema[schemas.FiberHomePONAlarmOutSchema]:
     """
     Retrieve a paginated list of ONU state alarms for a specific FiberHome PON.
 
-    Queries `show onu_state slot {slot} pon {pon}` via Telnet and supports
-    case-insensitive partial matching on `status`. Results can be sorted by
+    Queries `show onu_state slot {slot} pon {pon}` via Telnet and supports exact
+    matching on `status`. Results can be sorted by
     `sort_by` and `sort_order` (defaulting to `onu` ascending) and paginated with
     `page` and `limit`.
     """

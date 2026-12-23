@@ -210,9 +210,7 @@ def _sort_pon_alarms(
     if sort_by == "onu":
         return sorted(alarms, key=lambda pon: pon.onu, reverse=is_desc)
 
-    return sorted(
-        alarms, key=lambda pon: (pon.status.lower(), pon.onu), reverse=is_desc
-    )
+    return sorted(alarms, key=lambda pon: (pon.status, pon.onu), reverse=is_desc)
 
 
 def _sort_onu_alarms(
@@ -463,7 +461,7 @@ async def get_fiberhome_pon_alarms(
     limit: PositiveInt,
     sort_by: utilities.SortFiberHomePONAlarmsBy,
     sort_order: utilities.SortOrderQueryParameter,
-    status: str | None = None,
+    status: utilities.FiberHomePONAlarmStatus | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.FiberHomePONAlarmOutSchema]]:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
     output = await _run_command(
@@ -477,13 +475,15 @@ async def get_fiberhome_pon_alarms(
 
         alarms.append(
             schemas.FiberHomePONAlarmOutSchema(
-                slot=slot, pon=pon, onu=int(match.group(3)), status=match.group(4)
+                slot=slot,
+                pon=pon,
+                onu=int(match.group(3)),
+                status=utilities.FiberHomePONAlarmStatus(match.group(4)),
             )
         )
 
-    if status is not None and status.strip():
-        status_filter = status.strip().lower()
-        alarms = [pon for pon in alarms if status_filter in pon.status.lower()]
+    if status is not None:
+        alarms = [pon for pon in alarms if status == pon.status]
 
     alarms = _sort_pon_alarms(alarms=alarms, sort_by=sort_by, sort_order=sort_order)
     item_count = len(alarms)

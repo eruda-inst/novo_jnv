@@ -118,8 +118,9 @@ class FiberHomePONAlarmOutSchema(BaseModel):
         description="PON port number where the ONU is connected.", examples=[123]
     )
     onu: PositiveInt = Field(description="ONU number.", examples=[1234])
-    status: str = Field(
-        description="Alarm status reported for the ONU.", examples=["active"]
+    status: utilities.FiberHomePONAlarmStatus = Field(
+        description="Alarm status reported for the ONU.",
+        examples=[utilities.FiberHomePONAlarmStatus.ACTIVE],
     )
 
 
