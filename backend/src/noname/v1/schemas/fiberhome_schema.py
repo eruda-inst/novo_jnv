@@ -1,5 +1,4 @@
 import datetime as dt
-from enum import StrEnum
 
 from pydantic import BaseModel, Field, PositiveInt, field_serializer
 
@@ -134,7 +133,7 @@ class FiberHomeONUAlarmOutSchema(BaseModel):
     )
     onu: PositiveInt = Field(description="ONU number.", examples=[1234])
     description: str = Field(description="Alarm description.", examples=["LOS"])
-    code: PositiveInt = Field(description="Alarm code.", examples=[12345])
+    code: str = Field(description="Alarm code.", examples=["12345"])
     begintime: dt.datetime = Field(
         description="Alarm start timestamp.",
         examples=["2026-12-18T10:00:00"],

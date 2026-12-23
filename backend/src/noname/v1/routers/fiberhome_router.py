@@ -151,7 +151,7 @@ async def get_onus(
 
     Queries `show authorization slot {slot} pon {pon}` via Telnet and supports
     case-insensitive partial filtering on text/identifier fields and exact filtering
-    on `lic`, `ost` e `st`. Results can be sorted by `sort_by` and `sort_order` (defaulting to
+    on `lic`, `ost` and `st`. Results can be sorted by `sort_by` and `sort_order` (defaulting to
     `id` ascending) and paginated with `page` and `limit`.
     """
     item_count, onus = await services.get_fiberhome_onus(
@@ -238,10 +238,11 @@ async def get_onu_alarms(
     sort_by: utilities.SortByQueryParameter[utilities.SortFiberHomeONUAlarmsBy] = "id",
     sort_order: utilities.SortOrderQueryParameter = "asc",
     description: Annotated[
-        str | None, Query(description="Partial filter by alarm description.")
+        utilities.FiberHomeONUAlarmDescription | None,
+        Query(description="Exact filter by alarm description."),
     ] = None,
     code: Annotated[
-        int | None, Query(ge=1, description="Partial filter by alarm code.")
+        str | None, Query(description="Exact filter by alarm code.")
     ] = None,
     begintime: Annotated[
         dt.datetime | None,
@@ -253,12 +254,14 @@ async def get_onu_alarms(
     ] = None,
 ) -> schemas.ListOutSchema[schemas.FiberHomeONUAlarmOutSchema]:
     """
-    Retrieve a paginated list of active alarms for a specific FiberHome ONU.
+    Retrieve a paginated list of current alarms for a specific FiberHome ONU.
 
-    Queries `show alarm current obj 1/{slot}/{pon}/{onu}` via Telnet and supports
-    case-insensitive partial filtering on `description` and `code`, as well as
-    `begintime` and `endtime` bounds. Results can be sorted by `sort_by` and
-    `sort_order` (with `endtime=None` placed last) and paginated with `page` and `limit`.
+    Queries `show alarm current obj 1/{slot}/{pon}/{onu}` via Telnet in
+    `maintenance/alarm` and supports exact filtering on `description` and `code`,
+    as well as inclusive datetime bounds on `begintime` and `endtime` (excluding
+    alarms with `endtime is None` when `endtime` is provided). Results can be
+    sorted by `sort_by` and `sort_order` (defaulting to `id` ascending) and
+    paginated with `page` and `limit`.
     """
     item_count, alarms = await services.get_fiberhome_onu_alarms(
         db=db,

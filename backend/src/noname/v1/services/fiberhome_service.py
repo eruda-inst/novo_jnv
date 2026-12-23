@@ -235,7 +235,7 @@ def _sort_onu_alarms(
     if sort_by == "description":
         return sorted(
             alarms,
-            key=lambda alarm: (alarm.description.lower(), alarm.id),
+            key=lambda alarm: (alarm.description, alarm.id),
             reverse=is_desc,
         )
 
@@ -332,7 +332,9 @@ async def get_fiberhome_pons(
 
         pons.append(
             schemas.FiberHomePONOutSchema(
-                id=int(match.group(1)), slot=slot, status=match.group(2)
+                id=int(match.group(1)),
+                slot=slot,
+                status=utilities.OnOff(match.group(2)),
             )
         )
 
@@ -348,7 +350,7 @@ async def get_fiberhome_pons(
 
 
 async def get_fiberhome_onus(
-    db: utilities.DatabaseDependency,
+    db: AsyncSession,
     olt_id: PositiveInt,
     slot: PositiveInt,
     pon: PositiveInt,
@@ -503,8 +505,8 @@ async def get_fiberhome_onu_alarms(
     limit: PositiveInt,
     sort_by: utilities.SortFiberHomeONUAlarmsBy,
     sort_order: utilities.SortOrderQueryParameter,
-    description: str | None = None,
-    code: PositiveInt | None = None,
+    description: utilities.FiberHomeONUAlarmDescription | None = None,
+    code: str | None = None,
     begintime: dt.datetime | None = None,
     endtime: dt.datetime | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.FiberHomeONUAlarmOutSchema]]:
@@ -526,8 +528,8 @@ async def get_fiberhome_onu_alarms(
                 slot=slot,
                 pon=pon,
                 onu=onu,
-                description=match.group(2),
-                code=int(match.group(3)),
+                description=utilities.FiberHomeONUAlarmDescription(match.group(2)),
+                code=match.group(3),
                 begintime=dt.datetime.fromisoformat(match.group(4)),
                 endtime=dt.datetime.fromisoformat(match.group(5))
                 if match.group(5)
@@ -535,15 +537,12 @@ async def get_fiberhome_onu_alarms(
             )
         )
 
-    if description is not None and description.strip():
-        description_filter = description.strip().lower()
-        alarms = [
-            alarm for alarm in alarms if description_filter in alarm.description.lower()
-        ]
+    if description is not None:
+        alarms = [alarm for alarm in alarms if description == alarm.description]
 
-    if code is not None and str(code).strip():
-        code_filter = str(code).strip()
-        alarms = [alarm for alarm in alarms if code_filter in str(alarm.code)]
+    if code is not None and code.strip():
+        code_filter = code.strip()
+        alarms = [alarm for alarm in alarms if code_filter == alarm.code]
 
     if begintime is not None:
         alarms = [alarm for alarm in alarms if alarm.begintime >= begintime]

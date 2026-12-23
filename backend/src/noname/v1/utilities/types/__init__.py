@@ -7,6 +7,7 @@ from .datacom_type import (
     DatacomSlotStatus,
 )
 from .fiberhome_type import (
+    FiberHomeONUAlarmDescription,
     FiberHomeONUOSTCode,
     FiberHomeONUOSTLabel,
     FiberHomeONUSTCode,
@@ -46,6 +47,7 @@ __all__ = [
     "DatacomSlotRole",
     "DatacomSlotStatus",
     "EnabledDisabled",
+    "FiberHomeONUAlarmDescription",
     "FiberHomeONUOSTCode",
     "FiberHomeONUOSTLabel",
     "FiberHomeONUSTCode",

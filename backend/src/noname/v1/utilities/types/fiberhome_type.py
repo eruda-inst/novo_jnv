@@ -62,3 +62,12 @@ class FiberHomePONAlarmStatus(StrEnum):
     INACTIVE = "inactive"
     LINK_LOSS = "link loss"
     POWER_DOWN = "power down"
+
+
+class FiberHomeONUAlarmDescription(StrEnum):
+    TX_POWER_LOW_ALARM = "TX_POWER_LOW_ALARM"
+    TX_POWER_HIGH_ALARM = "TX_POWER_HIGH_ALARM"
+    LINK_LOSS = "LINK_LOSS"
+    RX_POWER_LOW_ALARM = "RX_POWER_LOW_ALARM"
+    SUF = "SUF"
+    DYING_GASP = "DYING_GASP"
