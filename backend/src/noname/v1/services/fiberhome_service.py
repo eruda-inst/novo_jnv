@@ -133,7 +133,7 @@ def _sort_pons(
     if sort_by == "id":
         return sorted(pons, key=lambda pon: pon.id, reverse=is_desc)
 
-    return sorted(pons, key=lambda pon: (pon.status.lower(), pon.id), reverse=is_desc)
+    return sorted(pons, key=lambda pon: (pon.status, pon.id), reverse=is_desc)
 
 
 def _sort_onus(
@@ -320,7 +320,7 @@ async def get_fiberhome_pons(
     limit: PositiveInt,
     sort_by: utilities.SortFiberHomePONsBy,
     sort_order: utilities.SortOrderQueryParameter,
-    status: str | None = None,
+    status: utilities.OnOff | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.FiberHomePONOutSchema]]:
     olt = await cruds.get_olt_by(db=db, id=olt_id)
     output = await _run_command(
@@ -338,9 +338,8 @@ async def get_fiberhome_pons(
             )
         )
 
-    if status is not None and status.strip():
-        status_filter = status.strip().lower()
-        pons = [pon for pon in pons if status_filter in pon.status.lower()]
+    if status is not None:
+        pons = [pon for pon in pons if status == pon.status]
 
     pons = _sort_pons(pons=pons, sort_by=sort_by, sort_order=sort_order)
     item_count = len(pons)

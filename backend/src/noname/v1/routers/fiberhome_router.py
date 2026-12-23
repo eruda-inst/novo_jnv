@@ -78,13 +78,16 @@ async def get_pons(
     sort_by: utilities.SortByQueryParameter[utilities.SortFiberHomePONsBy] = "id",
     sort_order: utilities.SortOrderQueryParameter = "asc",
     status: Annotated[
-        str | None, Query(description="Partial filter by status.")
+        utilities.OnOff | None, Query(description="Exact filter by status.")
     ] = None,
 ) -> schemas.ListOutSchema[schemas.FiberHomePONOutSchema]:
     """
     Retrieve a paginated list of PONs from a FiberHome OLT, optionally filtered and sorted.
 
-    Queries authorized PONs on the specified slot and supports case-insensitive partial matching on `status`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `id` in ascending order), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Queries PON ports via Telnet (`show pon_onoff slot {slot}` in `card`) and supports
+    exact filtering on `status`. Results can be sorted by `sort_by` and `sort_order`
+    (defaulting to `id` in ascending order), are paginated using `page` and `limit`,
+    and the response includes metadata with the total item count.
     """
     item_count, pons = await services.get_fiberhome_pons(
         db=db,

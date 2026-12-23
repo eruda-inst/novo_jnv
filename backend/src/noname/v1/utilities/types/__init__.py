@@ -16,7 +16,7 @@ from .fiberhome_type import (
     FiberHomeSlotDetect,
     FiberHomeSlotExist,
 )
-from .misc_type import EnabledDisabled, UpDown
+from .misc_type import EnabledDisabled, OnOff, UpDown
 from .olt_type import Port, Protocol, Vendor
 from .sorting_type import (
     SortDatacomAlarmsBy,
@@ -53,6 +53,7 @@ __all__ = [
     "FiberHomeSlotDetail",
     "FiberHomeSlotDetect",
     "FiberHomeSlotExist",
+    "OnOff",
     "Port",
     "Protocol",
     "SortDatacomAlarmsBy",

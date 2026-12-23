@@ -9,3 +9,8 @@ class EnabledDisabled(StrEnum):
 class UpDown(StrEnum):
     UP = "Up"
     DOWN = "Down"
+
+
+class OnOff(StrEnum):
+    ON = "ON"
+    OFF = "OFF"

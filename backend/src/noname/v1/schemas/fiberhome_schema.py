@@ -105,7 +105,9 @@ class FiberHomePONOutSchema(BaseModel):
     slot: PositiveInt = Field(
         description="Slot number where the PON is located.", examples=[12]
     )
-    status: str = Field(description="Operational status of the PON.", examples=["ON"])
+    status: utilities.OnOff = Field(
+        description="Operational status of the PON.", examples=[utilities.OnOff.ON]
+    )
 
 
 class FiberHomePONAlarmOutSchema(BaseModel):
