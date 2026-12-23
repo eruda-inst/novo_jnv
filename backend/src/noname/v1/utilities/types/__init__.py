@@ -39,6 +39,8 @@ from .sorting_type import (
     SortVSOLPONsBy,
 )
 from .vsol_type import (
+    VSOLAlarmEventType,
+    VSOLAlarmSeverity,
     VSOLONUEnableDisable,
     VSOLONUMode,
     VSOLONUPhaseState,
@@ -86,6 +88,8 @@ __all__ = [
     "SortVSOLONUsBy",
     "SortVSOLPONsBy",
     "UpDown",
+    "VSOLAlarmEventType",
+    "VSOLAlarmSeverity",
     "VSOLONUEnableDisable",
     "VSOLONUMode",
     "VSOLONUPhaseState",

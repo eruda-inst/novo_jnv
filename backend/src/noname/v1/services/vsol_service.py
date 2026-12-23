@@ -2,7 +2,7 @@ import asyncio
 import datetime as dt
 import re
 from collections.abc import Sequence
-from typing import Final
+from typing import Final, Literal
 
 from fastapi import HTTPException, status
 from pydantic import NonNegativeInt, PositiveInt
@@ -11,10 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from noname.v1 import clients, cruds, models, schemas, utilities
 
 _ALARM_SEVERITY_ORDER: Final[dict[str, int]] = {
-    "critical": 0,
-    "major": 1,
-    "warning": 2,
-    "notice": 3,
+    utilities.VSOLAlarmSeverity.CRITICAL: 0,
+    utilities.VSOLAlarmSeverity.MAJOR: 1,
+    utilities.VSOLAlarmSeverity.WARNING: 2,
+    utilities.VSOLAlarmSeverity.NOTICE: 3,
 }
 
 _ONU_STATE_RE: Final[re.Pattern[str]] = re.compile(
@@ -237,9 +237,7 @@ def _sort_alarms(
         return sorted(
             alarms,
             key=lambda alarm: (
-                _ALARM_SEVERITY_ORDER.get(
-                    alarm.severity.lower(), len(_ALARM_SEVERITY_ORDER)
-                ),
+                _ALARM_SEVERITY_ORDER.get(alarm.severity, len(_ALARM_SEVERITY_ORDER)),
                 alarm.date,
                 alarm.time,
             ),
@@ -249,7 +247,7 @@ def _sort_alarms(
     if sort_by == "event_type":
         return sorted(
             alarms,
-            key=lambda alarm: (alarm.event_type.lower(), alarm.date, alarm.time),
+            key=lambda alarm: (alarm.event_type, alarm.date, alarm.time),
             reverse=is_desc,
         )
 
@@ -483,8 +481,8 @@ async def get_vsol_alarms(
     end_date: dt.date | None = None,
     start_time: dt.time | None = None,
     end_time: dt.time | None = None,
-    severity: str | None = None,
-    event_type: str | None = None,
+    severity: utilities.VSOLAlarmSeverity | Literal["all"] = "all",
+    event_type: utilities.VSOLAlarmEventType | None = None,
     pon: PositiveInt | None = None,
     onu: PositiveInt | None = None,
     serial: str | None = None,
@@ -506,8 +504,8 @@ async def get_vsol_alarms(
             schemas.VSOLAlarmOutSchema(
                 date=dt.date.fromisoformat(match.group(1).replace("/", "-")),
                 time=dt.time.fromisoformat(match.group(2)),
-                severity=match.group(3),
-                event_type=match.group(4),
+                severity=utilities.VSOLAlarmSeverity(match.group(3)),
+                event_type=utilities.VSOLAlarmEventType(match.group(4)),
                 pon=int(match.group(5).split("/")[1])
                 if match.group(5) is not None
                 else None,
@@ -525,7 +523,8 @@ async def get_vsol_alarms(
                 filter(
                     lambda eligible_alarm: (
                         alarm.onu == eligible_alarm.onu
-                        and eligible_alarm.event_type == "ONU Online"
+                        and eligible_alarm.event_type
+                        == utilities.VSOLAlarmEventType.ONU_ONLINE
                     ),
                     alarms,
                 )
@@ -533,22 +532,22 @@ async def get_vsol_alarms(
         )
 
     if start_date is not None:
-        alarms = [alarm for alarm in alarms if start_date < alarm.date]
+        alarms = [alarm for alarm in alarms if start_date <= alarm.date]
 
     if end_date is not None:
         alarms = [alarm for alarm in alarms if end_date >= alarm.date]
 
     if start_time is not None:
-        alarms = [alarm for alarm in alarms if start_time < alarm.time]
+        alarms = [alarm for alarm in alarms if start_time <= alarm.time]
 
     if end_time is not None:
         alarms = [alarm for alarm in alarms if end_time >= alarm.time]
 
-    if event_type is not None and event_type.strip():
-        filter_event_type = event_type.strip().lower()
-        alarms = [
-            alarm for alarm in alarms if filter_event_type in alarm.event_type.lower()
-        ]
+    if severity != "all":
+        alarms = [alarm for alarm in alarms if severity == alarm.severity]
+
+    if event_type is not None:
+        alarms = [alarm for alarm in alarms if event_type == alarm.event_type]
 
     if pon is not None:
         alarms = [alarm for alarm in alarms if pon == alarm.pon]

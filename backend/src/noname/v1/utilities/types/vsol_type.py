@@ -59,3 +59,19 @@ class VSOLONUMode(StrEnum):
     PWD = "pwd"
     SN_PWD = "sn-pwd"
     LOID_PWD = "loid-pwd"
+
+
+class VSOLAlarmSeverity(StrEnum):
+    CRITICAL = "critical"
+    MAJOR = "major"
+    WARNING = "warning"
+    NOTICE = "notice"
+
+
+class VSOLAlarmEventType(StrEnum):
+    ONU_PORT_LOS = "ONU Port Los"
+    ONU_ONLINE = "ONU Online"
+    ONU_OFFLINE = "ONU Offline"
+    USER_LOGIN = "User Login"
+    USER_LOGOUT = "User Logout"
+    ONU_DYING_GASP = "ONU Dying Gasp"

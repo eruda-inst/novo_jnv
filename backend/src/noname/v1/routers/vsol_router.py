@@ -163,13 +163,14 @@ async def get_alarms(
         dt.time | None, Query(description="Upper bound filter for alarm time.")
     ] = None,
     severity: Annotated[
-        Literal["major", "critical", "warning", "notice", "all"],
+        utilities.VSOLAlarmSeverity | Literal["all"],
         Query(
             description="Alarm severity level to query via syslog (`all` for all levels)."
         ),
     ] = "all",
     event_type: Annotated[
-        str | None, Query(description="Partial filter by alarm event type.")
+        utilities.VSOLAlarmEventType | None,
+        Query(description="Exact filter by alarm event type."),
     ] = None,
     pon: utilities.PONQueryParameter | None = None,
     onu: Annotated[int | None, Query(ge=1, description="Filter by ONU ID.")] = None,
@@ -186,7 +187,13 @@ async def get_alarms(
     """
     Retrieve a paginated list of alarms from a V-SOL OLT, optionally filtered and sorted.
 
-    Queries syslog entries via `show syslog` (or `show syslog level <severity>`) and supports filtering by date/time range, ONU/PON identifiers, resolution status, and case-insensitive partial matching on `event_type`, `serial`, and `info`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `severity` in ascending order), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    Queries syslog entries via `show syslog` (or `show syslog level <severity>`) and
+    supports filtering by date/time range, ONU/PON identifiers, resolution status,
+    exact matching on `severity` (when not `all`) and `event_type`, and
+    case-insensitive partial matching on `serial` and `info`. Results can be sorted
+    by `sort_by` and `sort_order` (defaulting to `severity` in ascending order), are
+    paginated using `page` and `limit`, and the response includes metadata with the
+    total item count.
     """
     item_count, alarms = await services.get_vsol_alarms(
         db=db,

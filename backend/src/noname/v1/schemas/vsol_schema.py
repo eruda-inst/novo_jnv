@@ -66,11 +66,13 @@ class VSOLAlarmOutSchema(BaseModel):
     time: dt.time = Field(
         description="Time when the alarm occurred.", examples=["12:34:56"]
     )
-    severity: str = Field(
-        description="Severity level of the alarm.", examples=["major"]
+    severity: utilities.VSOLAlarmSeverity = Field(
+        description="Severity level of the alarm.",
+        examples=[utilities.VSOLAlarmSeverity.MAJOR],
     )
-    event_type: str = Field(
-        description="Event type of the alarm.", examples=["ONU Port Los"]
+    event_type: utilities.VSOLAlarmEventType = Field(
+        description="Event type of the alarm.",
+        examples=[utilities.VSOLAlarmEventType.ONU_PORT_LOS],
     )
     pon: PositiveInt | None = Field(
         default=None,
