@@ -8,6 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from noname.v1 import clients, cruds, models, schemas, utilities
 
+_ALARM_SEVERITY_ORDER: Final[dict[utilities.DatacomAlarmSeverity, int]] = {
+    utilities.DatacomAlarmSeverity.MINOR: 1,
+    utilities.DatacomAlarmSeverity.MAJOR: 2,
+    utilities.DatacomAlarmSeverity.CRITICAL: 3,
+}
+
 _SLOT_RE: Final[re.Pattern[str]] = re.compile(
     r"(\d+/\d+)\s+(\S+)\s+(Master / Primary|Member / Slave|Standalone|Line Card|Standby|Active|None)\s+(\w+)\s+(\S+)"
 )
@@ -205,7 +211,7 @@ def _sort_datacom_alarms(
     if sort_by == "unstable":
         return sorted(
             alarms,
-            key=lambda alarm: (alarm.unstable, alarm.id),
+            key=lambda alarm: (alarm.unstable.value, alarm.id),
             reverse=is_desc,
         )
 
@@ -218,7 +224,7 @@ def _sort_datacom_alarms(
 
     return sorted(
         alarms,
-        key=lambda alarm: (alarm.severity.lower(), alarm.id),
+        key=lambda alarm: (_ALARM_SEVERITY_ORDER[alarm.severity], alarm.id),
         reverse=is_desc,
     )
 
@@ -435,9 +441,9 @@ async def get_datacom_alarms(
     sort_by: utilities.SortDatacomAlarmsBy,
     sort_order: utilities.SortOrderQueryParameter,
     onu: NonNegativeInt | None = None,
-    name: str | None = None,
-    severity: str | None = None,
-    unstable: bool | None = None,
+    name: utilities.DatacomAlarmName | None = None,
+    severity: utilities.DatacomAlarmSeverity | None = None,
+    unstable: utilities.DatacomAlarmUnstable | None = None,
     start_time: dt.datetime | None = None,
     end_time: dt.datetime | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.DatacomAlarmOutSchema]]:
@@ -472,30 +478,22 @@ async def get_datacom_alarms(
                 id=int(fields[1].split("/")[-1]),
                 slot=slot,
                 pon=pon,
-                name=fields[2],
+                name=utilities.DatacomAlarmName(fields[2]),
                 info=match_info.group(),
                 time=time_utc,
-                unstable=fields[-2].lower() == "true",
-                severity=fields[-1],
+                unstable=utilities.DatacomAlarmUnstable(fields[-2]),
+                severity=utilities.DatacomAlarmSeverity(fields[-1]),
             )
         )
 
-    if name is not None and name.strip():
-        name_filter = name.strip().lower()
-        alarms = [
-            alarm
-            for alarm in alarms
-            if alarm.name is not None and name_filter in alarm.name.lower()
-        ]
+    if name is not None:
+        alarms = [alarm for alarm in alarms if alarm.name == name]
 
-    if severity is not None and severity.strip():
-        severity_filter = severity.strip().lower()
-        alarms = [
-            alarm for alarm in alarms if severity_filter in alarm.severity.lower()
-        ]
+    if severity is not None:
+        alarms = [alarm for alarm in alarms if alarm.severity == severity]
 
     if unstable is not None:
-        alarms = [alarm for alarm in alarms if alarm.unstable is unstable]
+        alarms = [alarm for alarm in alarms if alarm.unstable == unstable]
 
     if start_time is not None:
         start_time_utc = _normalize_utc(start_time)

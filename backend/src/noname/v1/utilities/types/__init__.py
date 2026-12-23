@@ -1,4 +1,7 @@
 from .datacom_type import (
+    DatacomAlarmName,
+    DatacomAlarmSeverity,
+    DatacomAlarmUnstable,
     DatacomONUSoftwareDownloadState,
     DatacomSlotRole,
     DatacomSlotStatus,
@@ -31,6 +34,10 @@ from .sorting_type import (
 )
 
 __all__ = [
+    "DatacomAlarmName",
+    "DatacomAlarmSeverity",
+    "DatacomAlarmUnstable",
+    "DatacomONUSoftwareDownloadState",
     "DatacomSlotRole",
     "DatacomSlotStatus",
     "EnabledDisabled",
@@ -58,5 +65,4 @@ __all__ = [
     "SortVSOLPONsBy",
     "UpDown",
     "Vendor",
-    "DatacomONUSoftwareDownloadState",
 ]

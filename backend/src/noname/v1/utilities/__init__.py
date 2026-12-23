@@ -9,6 +9,9 @@ from .common_router_parameters import (
     SortOrderQueryParameter,
 )
 from .types import (
+    DatacomAlarmName,
+    DatacomAlarmSeverity,
+    DatacomAlarmUnstable,
     DatacomONUSoftwareDownloadState,
     DatacomSlotRole,
     DatacomSlotStatus,
@@ -41,10 +44,10 @@ from .types import (
 
 __all__ = [
     "DatabaseDependency",
-    "DatacomPONAdmin",
-    "DatacomPONDS_FEC",
-    "DatacomPONLink",
-    "DatacomPONUS_FEC",
+    "DatacomAlarmName",
+    "DatacomAlarmSeverity",
+    "DatacomAlarmUnstable",
+    "DatacomONUSoftwareDownloadState",
     "DatacomSlotRole",
     "DatacomSlotStatus",
     "EnabledDisabled",
@@ -79,5 +82,4 @@ __all__ = [
     "SortVSOLPONsBy",
     "UpDown",
     "Vendor",
-    "DatacomONUSoftwareDownloadState",
 ]

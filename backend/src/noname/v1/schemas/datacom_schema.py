@@ -87,7 +87,10 @@ class DatacomAlarmOutSchema(BaseModel):
     pon: PositiveInt = Field(
         description="PON port number where the ONU is connected.", examples=[123]
     )
-    name: str = Field(description="Alarm code or identifier.", examples=["GPON_LOSi"])
+    name: utilities.DatacomAlarmName = Field(
+        description="Alarm code or identifier.",
+        examples=[utilities.DatacomAlarmName.GPON_LOSI],
+    )
     info: str = Field(
         description="Human-readable description of the alarm condition.",
         examples=["ONU Loss of signal."],
@@ -96,11 +99,13 @@ class DatacomAlarmOutSchema(BaseModel):
         description="Timestamp when the alarm was raised.",
         examples=["2024-01-15T10:30:00Z"],
     )
-    unstable: bool = Field(
-        description="Indicates whether the alarm state is unstable.", examples=[False]
+    unstable: utilities.DatacomAlarmUnstable = Field(
+        description="Indicates whether the alarm state is unstable.",
+        examples=[utilities.DatacomAlarmUnstable.TRUE],
     )
-    severity: str = Field(
-        description="Severity level of the alarm.", examples=["CRITICAL"]
+    severity: utilities.DatacomAlarmSeverity = Field(
+        description="Severity level of the alarm.",
+        examples=[utilities.DatacomAlarmSeverity.CRITICAL],
     )
 
     @field_serializer("time")
