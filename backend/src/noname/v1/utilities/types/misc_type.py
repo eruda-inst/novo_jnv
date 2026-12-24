@@ -1,4 +1,15 @@
-from enum import StrEnum
+from enum import IntEnum, StrEnum
+
+
+class Protocol(StrEnum):
+    SSH = "ssh"
+    TELNET = "telnet"
+
+
+class Port(IntEnum):
+    SSH = 22
+    TELNET = 23
+    SNMP = 161
 
 
 class EnabledDisabled(StrEnum):

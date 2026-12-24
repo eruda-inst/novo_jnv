@@ -18,8 +18,9 @@ from .fiberhome_type import (
     FiberHomeSlotDetect,
     FiberHomeSlotExist,
 )
-from .misc_type import EnabledDisabled, OnOff, UpDown
-from .olt_type import Port, Protocol, Vendor
+from .misc_type import EnabledDisabled, OnOff, Port, Protocol, UpDown
+from .olt_type import Vendor
+from .snmp_type import SNMPValue, SNMPVersion
 from .sorting_type import (
     SortDatacomAlarmsBy,
     SortDatacomONUsBy,
@@ -71,6 +72,8 @@ __all__ = [
     "OnOff",
     "Port",
     "Protocol",
+    "SNMPValue",
+    "SNMPVersion",
     "SortDatacomAlarmsBy",
     "SortDatacomONUsBy",
     "SortDatacomPONsBy",
