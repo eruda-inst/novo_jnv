@@ -157,10 +157,11 @@ def upgrade() -> None:
         "olts",
         sa.Column("id", type_=sa.Integer, primary_key=True),
         sa.Column("ip_address", type_=sa.String, nullable=False, unique=True),
-        sa.Column(
-            "protocol", type_=sa.String, default="telnet", nullable=False, index=True
-        ),
-        sa.Column("port", type_=sa.Integer, default="23", nullable=False, index=True),
+        sa.Column("protocol", type_=sa.String, nullable=False, index=True),
+        sa.Column("port", type_=sa.Integer, nullable=False, index=True),
+        sa.Column("snmp_port", type_=sa.Integer, nullable=False, index=True),
+        sa.Column("snmp_community", type_=sa.String, nullable=False, index=True),
+        sa.Column("snmp_version", type_=sa.String, nullable=False, index=True),
         sa.Column("username", type_=sa.String, nullable=False),
         sa.Column("password", type_=sa.String, nullable=False),
         sa.Column("enable_password", type_=sa.String, nullable=False),

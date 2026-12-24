@@ -38,6 +38,20 @@ class OLTInSchema(BaseModel):
         description="TCP port number for the remote management connection.",
         examples=[utilities.Port.SSH],
     )
+    snmp_port: PositiveInt | None = Field(
+        default=utilities.Port.SNMP,
+        description="UDP port number used for SNMP communication with the OLT.",
+        examples=[utilities.Port.SNMP],
+    )
+    snmp_community: str = Field(
+        description="SNMP community string used to authenticate SNMP requests to the OLT.",
+        examples=["admin123"],
+    )
+    snmp_version: utilities.SNMPVersion | None = Field(
+        default="2c",
+        description="SNMP protocol version used to communicate with the OLT.",
+        examples=["2c"],
+    )
     username: str = Field(
         description="Username for authenticating to the OLT management interface.",
         examples=["admin"],
@@ -81,9 +95,9 @@ class OLTInSchema(BaseModel):
         examples=[True],
     )
 
-    @field_validator("password", "enable_password")
+    @field_validator("password", "enable_password", "snmp_community")
     @classmethod
-    def encrypt_passwords(cls, value: str | None) -> str | None:
+    def encypt(cls, value: str | None) -> str | None:
         if value is None:
             return None
         return get_fernet().encrypt(value.encode()).decode()
@@ -121,10 +135,20 @@ class OLTOutSchema(BaseModel):
         description="Remote access protocol used to communicate with the OLT.",
         examples=[utilities.Protocol.SSH],
     )
-    port: utilities.Port | None = Field(
+    port: PositiveInt | None = Field(
         default=utilities.Port.SSH,
         description="TCP port number for the remote management connection.",
         examples=[utilities.Port.SSH],
+    )
+    snmp_port: PositiveInt | None = Field(
+        default=utilities.Port.SNMP,
+        description="UDP port number used for SNMP communication with the OLT.",
+        examples=[utilities.Port.SNMP],
+    )
+    snmp_version: utilities.SNMPVersion | None = Field(
+        default="2c",
+        description="SNMP protocol version used to communicate with the OLT.",
+        examples=["2c"],
     )
     username: str = Field(
         description="Username for authenticating to the OLT management interface.",
@@ -158,7 +182,6 @@ class OLTOutSchema(BaseModel):
         description="Indicates whether the OLT is currently active and enabled in the system.",
         examples=[True],
     )
-
     created_at: dt.datetime = Field(
         description="Timestamp when the OLT was created.",
         examples=["2024-01-15T10:30:00Z"],
@@ -191,6 +214,21 @@ class OLTUpdateSchema(BaseModel):
         default=None,
         description="TCP port number for the remote management connection.",
         examples=[utilities.Port.SSH],
+    )
+    snmp_port: PositiveInt | None = Field(
+        default=None,
+        description="UDP port number used for SNMP communication with the OLT.",
+        examples=[utilities.Port.SNMP],
+    )
+    snmp_community: str | None = Field(
+        default=None,
+        description="SNMP community string used to authenticate SNMP requests to the OLT.",
+        examples=["admin123"],
+    )
+    snmp_version: utilities.SNMPVersion | None = Field(
+        default=None,
+        description="SNMP protocol version used to communicate with the OLT.",
+        examples=["2c"],
     )
     username: str | None = Field(
         default=None,
@@ -238,9 +276,9 @@ class OLTUpdateSchema(BaseModel):
         examples=[True],
     )
 
-    @field_validator("password", "enable_password")
+    @field_validator("password", "enable_password", "snmp_community")
     @classmethod
-    def encrypt_passwords(cls, value: str | None) -> str | None:
+    def encrypt(cls, value: str | None) -> str | None:
         if value is not None:
             return get_fernet().encrypt(value.encode()).decode()
         return None

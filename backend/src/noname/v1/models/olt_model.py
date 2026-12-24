@@ -1,6 +1,6 @@
 from sqlalchemy import TIMESTAMP, Boolean, Column, Integer, String, func, text
 
-from noname.v1 import database, utilities
+from noname.v1 import database
 
 
 class OLTModel(database.Base):
@@ -8,10 +8,11 @@ class OLTModel(database.Base):
 
     id = Column(type_=Integer, primary_key=True)
     ip_address = Column(type_=String, nullable=False, unique=True)
-    protocol = Column(
-        type_=String, default=utilities.Protocol.SSH, nullable=False, index=True
-    )
-    port = Column(type_=Integer, default=utilities.Port.SSH, nullable=False, index=True)
+    protocol = Column(type_=String, nullable=False, index=True)
+    port = Column(type_=Integer, nullable=False, index=True)
+    snmp_port = Column(type_=Integer, nullable=False, index=True)
+    snmp_community = Column(type_=String, nullable=False, index=True)
+    snmp_version = Column(type_=String, nullable=False, index=True)
     username = Column(type_=String, nullable=False)
     password = Column(type_=String, nullable=False)
     enable_password = Column(type_=String, nullable=False)
@@ -23,7 +24,6 @@ class OLTModel(database.Base):
     is_active = Column(
         type_=Boolean, server_default=text("true"), index=True, nullable=False
     )
-
     created_at = Column(
         type_=TIMESTAMP(timezone=True), server_default=func.now(), nullable=False
     )
