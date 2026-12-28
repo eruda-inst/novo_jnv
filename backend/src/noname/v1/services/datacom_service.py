@@ -14,6 +14,7 @@ _ALARM_SEVERITY_ORDER: Final[dict[utilities.DatacomAlarmSeverity, int]] = {
     utilities.DatacomAlarmSeverity.CRITICAL: 3,
 }
 
+
 _SLOT_RE: Final[re.Pattern[str]] = re.compile(
     r"(\d+/\d+)\s+(\S+)\s+(Master / Primary|Member / Slave|Standalone|Line Card|Standby|Active|None)\s+(\w+)\s+(\S+)"
 )
