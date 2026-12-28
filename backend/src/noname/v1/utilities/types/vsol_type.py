@@ -1,4 +1,5 @@
 from enum import StrEnum
+from typing import Literal
 
 
 class VSOLPONStatus(StrEnum):
@@ -75,3 +76,29 @@ class VSOLAlarmEventType(StrEnum):
     USER_LOGIN = "User Login"
     USER_LOGOUT = "User Logout"
     ONU_DYING_GASP = "ONU Dying Gasp"
+
+
+type SortVSOLPONsBy = Literal["id", "description", "status", "duplex", "speed", "type"]
+
+type SortVSOLONUsBy = Literal[
+    "id",
+    "admin_state",
+    "omcc_state",
+    "phase_state",
+    "channel",
+    "model",
+    "profile",
+    "mode",
+]
+
+type SortVSOLAlarmsBy = Literal[
+    "date",
+    "time",
+    "severity",
+    "event_type",
+    "pon",
+    "onu",
+    "serial",
+    "info",
+    "is_resolved",
+]

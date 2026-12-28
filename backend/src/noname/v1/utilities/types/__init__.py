@@ -1,3 +1,8 @@
+from .dashboard_type import (
+    DatacomDashboardStatusCode,
+    DatacomDashboardStatusLabel,
+    SortDatacomDashboardBy,
+)
 from .datacom_type import (
     DatacomAlarmName,
     DatacomAlarmSeverity,
@@ -5,6 +10,10 @@ from .datacom_type import (
     DatacomONUSoftwareDownloadState,
     DatacomSlotRole,
     DatacomSlotStatus,
+    SortDatacomAlarmsBy,
+    SortDatacomONUsBy,
+    SortDatacomPONsBy,
+    SortDatacomSlotsBy,
 )
 from .fiberhome_type import (
     FiberHomeONUAlarmDescription,
@@ -17,29 +26,22 @@ from .fiberhome_type import (
     FiberHomeSlotDetail,
     FiberHomeSlotDetect,
     FiberHomeSlotExist,
-)
-from .misc_type import EnabledDisabled, OnOff, Port, Protocol, UpDown
-from .olt_type import Vendor
-from .snmp_type import SNMPValue, SNMPVersion
-from .sorting_type import (
-    SortDatacomAlarmsBy,
-    SortDatacomONUsBy,
-    SortDatacomPONsBy,
-    SortDatacomSlotsBy,
     SortFiberHomeONUAlarmsBy,
     SortFiberHomeONUsBy,
     SortFiberHomePONAlarmsBy,
     SortFiberHomePONsBy,
     SortFiberHomeSlotsBy,
-    SortOLTsBy,
-    SortPermissionsBy,
-    SortRolesBy,
-    SortUsersBy,
+)
+from .misc_type import EnabledDisabled, OnOff, Port, Protocol, UpDown
+from .olt_type import SortOLTsBy, Vendor
+from .permission_type import SortPermissionsBy
+from .role_type import SortRolesBy
+from .snmp_type import SNMPValue, SNMPVersion
+from .user_type import SortUsersBy
+from .vsol_type import (
     SortVSOLAlarmsBy,
     SortVSOLONUsBy,
     SortVSOLPONsBy,
-)
-from .vsol_type import (
     VSOLAlarmEventType,
     VSOLAlarmSeverity,
     VSOLONUEnableDisable,
@@ -55,6 +57,8 @@ __all__ = [
     "DatacomAlarmName",
     "DatacomAlarmSeverity",
     "DatacomAlarmUnstable",
+    "DatacomDashboardStatusCode",
+    "DatacomDashboardStatusLabel",
     "DatacomONUSoftwareDownloadState",
     "DatacomSlotRole",
     "DatacomSlotStatus",
@@ -75,6 +79,7 @@ __all__ = [
     "SNMPValue",
     "SNMPVersion",
     "SortDatacomAlarmsBy",
+    "SortDatacomDashboardBy",
     "SortDatacomONUsBy",
     "SortDatacomPONsBy",
     "SortDatacomSlotsBy",

@@ -1,4 +1,5 @@
 from enum import StrEnum
+from typing import Literal
 
 
 class FiberHomeSlotExist(StrEnum):
@@ -71,3 +72,18 @@ class FiberHomeONUAlarmDescription(StrEnum):
     RX_POWER_LOW_ALARM = "RX_POWER_LOW_ALARM"
     SUF = "SUF"
     DYING_GASP = "DYING_GASP"
+
+
+type SortFiberHomeSlotsBy = Literal["id", "exist", "config", "detect", "detail"]
+
+type SortFiberHomePONsBy = Literal["id", "status"]
+
+type SortFiberHomeONUsBy = Literal[
+    "id", "onu_type", "st", "lic", "ost", "phy_id", "phy_pwd", "logic_id", "logic_pwd"
+]
+
+type SortFiberHomePONAlarmsBy = Literal["onu", "status"]
+
+type SortFiberHomeONUAlarmsBy = Literal[
+    "id", "slot", "pon", "onu", "description", "code", "begintime", "endtime"
+]

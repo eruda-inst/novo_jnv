@@ -1,4 +1,5 @@
 from enum import StrEnum
+from typing import Literal
 
 
 class DatacomSlotStatus(StrEnum):
@@ -56,3 +57,16 @@ class DatacomAlarmSeverity(StrEnum):
     CRITICAL = "CRITICAL"
     MAJOR = "MAJOR"
     MINOR = "MINOR"
+
+
+type SortDatacomSlotsBy = Literal["id", "model", "role", "status", "firmware_version"]
+
+type SortDatacomPONsBy = Literal[
+    "id", "ds_fec", "us_fec", "admin", "link", "transceiver_type"
+]
+
+type SortDatacomONUsBy = Literal[
+    "id", "serial", "oper_state", "software_download_state", "name"
+]
+
+type SortDatacomAlarmsBy = Literal["name", "time", "unstable", "severity"]
