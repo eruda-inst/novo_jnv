@@ -1,4 +1,5 @@
 from .authentication_schema import CredentialsIn, TokenOutSchema
+from .dashboard_schema import DatacomDashboardONUOutSchema
 from .datacom_schema import (
     DatacomAlarmOutSchema,
     DatacomONUOutSchema,
@@ -27,6 +28,7 @@ from .vsol_schema import VSOLAlarmOutSchema, VSOLONUOutSchema, VSOLPONOutSchema
 __all__ = [
     "CredentialsIn",
     "DatacomAlarmOutSchema",
+    "DatacomDashboardONUOutSchema",
     "DatacomONUOutSchema",
     "DatacomPONOutSchema",
     "DatacomSlotOutSchema",
