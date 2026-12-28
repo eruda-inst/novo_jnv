@@ -5,6 +5,7 @@ from .authentication_service import (
     logout,
     refresh,
 )
+from .dashboard_service import get_dashboards, get_datacom_dashboard
 from .datacom_service import (
     get_datacom_alarms,
     get_datacom_onus,
@@ -23,7 +24,9 @@ from .vsol_service import get_vsol_alarms, get_vsol_onus, get_vsol_pons
 __all__ = [
     "delete_expired_access_tokens",
     "delete_expired_refresh_tokens",
+    "get_dashboards",
     "get_datacom_alarms",
+    "get_datacom_dashboard",
     "get_datacom_onus",
     "get_datacom_pons",
     "get_datacom_slots",
