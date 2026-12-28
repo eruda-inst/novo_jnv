@@ -20,6 +20,11 @@ async def run_delete_expired_refresh_tokens():
         await services.delete_expired_refresh_tokens(db)
 
 
+async def run_get_dashboards():
+    async with asynccontextmanager(database.get_db)() as db:
+        await services.get_dashboards(db)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     scheduler.add_job(
@@ -36,6 +41,13 @@ async def lifespan(app: FastAPI):
         minute=30,
         timezone=config.settings.timezone,
         id="delete_expired_refresh_tokens",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        func=run_get_dashboards,
+        trigger="interval",
+        seconds=30,
+        id="get_dashboards",
         replace_existing=True,
     )
     scheduler.start()
