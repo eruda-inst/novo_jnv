@@ -119,3 +119,52 @@ async def get_fiberhome_dashboard(
         data=onus,
         meta=schemas.MetaOutSchema(page=page, limit=limit, item_count=item_count),
     )
+
+
+@dashboard_router.get(
+    path="/vsol",
+    summary="List ONUs from a V-SOL OLT for the dashboard with filters, sorting, and pagination.",
+)
+async def get_vsol_dashboard(
+    db: utilities.DatabaseDependency,
+    _: _ReadPermission,
+    olt_id: utilities.OLT_IDQueryParameter,
+    page: utilities.PageQueryParameter = 1,
+    limit: utilities.LimitQueryParameter = 10,
+    sort_by: utilities.SortByQueryParameter[utilities.SortVSOLDashboardBy] = "onu",
+    sort_order: utilities.SortOrderQueryParameter = "asc",
+    pon: Annotated[
+        int | None, Query(ge=1, description="Exact filter by PON port number.")
+    ] = None,
+    onu: Annotated[
+        int | None, Query(ge=0, description="Exact filter by ONU number.")
+    ] = None,
+    serial_number: Annotated[
+        str | None, Query(description="Partial filter by serial number.")
+    ] = None,
+    status: Annotated[
+        utilities.VSOLDashboardStatusLabel | None,
+        Query(description="Exact filter by operational status."),
+    ] = None,
+) -> schemas.ListOutSchema[schemas.VSOLDashboardONUOutSchema]:
+    """
+    Retrieve a paginated list of ONUs from a V-SOL OLT for the dashboard, optionally filtered and sorted.
+
+    Queries the V-SOL SNMP ONU interface table and supports exact filtering on `pon`, `onu`, and `status`, as well as case-insensitive partial matching on `serial_number`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `onu` in ascending order, are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    """
+    item_count, onus = await services.get_vsol_dashboard(
+        db=db,
+        olt_id=olt_id,
+        page=page,
+        limit=limit,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        pon=pon,
+        onu=onu,
+        serial_number=serial_number,
+        status=status,
+    )
+    return schemas.ListOutSchema[schemas.VSOLDashboardONUOutSchema](
+        data=onus,
+        meta=schemas.MetaOutSchema(page=page, limit=limit, item_count=item_count),
+    )

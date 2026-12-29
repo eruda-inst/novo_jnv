@@ -95,3 +95,41 @@ class FiberHomeDashboardONUOutSchema(BaseModel):
             Codes.SECONDARY_PON_FIBER_BREAK: Labels.SECONDARY_PON_FIBER_BREAK,
         }
         return map[value]
+
+
+class VSOLDashboardONUOutSchema(BaseModel):
+    olt_id: PositiveInt = Field(
+        description="Identifier of the OLT the ONU belongs to.", examples=[1]
+    )
+    pon: PositiveInt = Field(
+        description="PON port number parsed from the ONU interface description.",
+        examples=[12],
+    )
+    onu: NonNegativeInt = Field(
+        description="ONU number parsed from the ONU interface description.",
+        examples=[123],
+    )
+    serial_number: str = Field(
+        description="Serial number of the ONU.", examples=["TDTC35185d18"]
+    )
+    status: utilities.VSOLDashboardStatusCode = Field(
+        description="Operational status of the ONU, serialized as its label.",
+        examples=[utilities.VSOLDashboardStatusLabel.WORKING],
+    )
+
+    @field_serializer("status")
+    def label_status(
+        self, value: utilities.VSOLDashboardStatusCode
+    ) -> utilities.VSOLDashboardStatusLabel:
+        Codes = utilities.VSOLDashboardStatusCode
+        Labels = utilities.VSOLDashboardStatusLabel
+        map = {
+            Codes.LOS: Labels.LOS,
+            Codes.OFFLINE: Labels.OFFLINE,
+            Codes.AUTH_FAIL: Labels.AUTH_FAIL,
+            Codes.LOGGING: Labels.LOGGING,
+            Codes.SYNC_MIB: Labels.SYNC_MIB,
+            Codes.WORKING: Labels.WORKING,
+            Codes.DYING_GASP: Labels.DYING_GASP,
+        }
+        return map[value]

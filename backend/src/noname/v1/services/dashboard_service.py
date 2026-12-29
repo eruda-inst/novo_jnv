@@ -24,11 +24,15 @@ _OID_FIBERHOME_ONU_PON: Final[str] = "1.3.6.1.4.1.5875.800.3.10.1.1.3"
 _OID_FIBERHOME_ONU_ONU_ID: Final[str] = "1.3.6.1.4.1.5875.800.3.10.1.1.4"
 _OID_FIBERHOME_ONU_STATUS: Final[str] = "1.3.6.1.4.1.5875.800.3.10.1.1.11"
 
+_OID_VSOL_ONU_PHASE: Final[str] = "1.3.6.1.4.1.37950.1.1.6.1.1.1.1.5"
+_OID_VSOL_ONU_AUTH_INFO: Final[str] = "1.3.6.1.4.1.37950.1.1.6.1.1.2.1.5"
+
 _DATACOM_ONU_GPON_TYPE_CODE: Final[PositiveInt] = 270
 
 
 _datacom_onus: dict[PositiveInt, list[schemas.DatacomDashboardONUOutSchema]] = {}
 _fiberhome_onus: dict[PositiveInt, list[schemas.FiberHomeDashboardONUOutSchema]] = {}
+_vsol_onus: dict[PositiveInt, list[schemas.VSOLDashboardONUOutSchema]] = {}
 
 
 def _build_snmp_client(
@@ -89,7 +93,6 @@ async def _get_datacom_onus(
     olt: models.OLTModel,
 ) -> list[schemas.DatacomDashboardONUOutSchema]:
     items = []
-    onus: list[schemas.DatacomDashboardONUOutSchema] = []
     client = _build_snmp_client(olt=olt, expected_vendor=utilities.Vendor.DATACOM)
 
     async with client:
@@ -139,16 +142,13 @@ async def _get_datacom_onus(
         ) is not None:
             item["status"] = status_code
 
-    onus = [schemas.DatacomDashboardONUOutSchema(**item) for item in items]
-
-    return onus
+    return [schemas.DatacomDashboardONUOutSchema(**item) for item in items]
 
 
 async def _get_fiberhome_onus(
     olt: models.OLTModel,
 ) -> list[schemas.FiberHomeDashboardONUOutSchema]:
     items = []
-    onus: list[schemas.FiberHomeDashboardONUOutSchema] = []
     client = _build_snmp_client(olt=olt, expected_vendor=utilities.Vendor.FIBERHOME)
 
     async with client:
@@ -186,9 +186,39 @@ async def _get_fiberhome_onus(
         ) is not None:
             item["status"] = status_
 
-    onus = [schemas.FiberHomeDashboardONUOutSchema(**item) for item in items]
+    return [schemas.FiberHomeDashboardONUOutSchema(**item) for item in items]
 
-    return onus
+
+async def _get_vsol_onus(
+    olt: models.OLTModel,
+) -> list[schemas.VSOLDashboardONUOutSchema]:
+    items = []
+    client = _build_snmp_client(olt=olt, expected_vendor=utilities.Vendor.VSOL)
+
+    async with client:
+        onuif_phase, onuif_auth_info = await asyncio.gather(
+            client.bulk_walk(oid=_OID_VSOL_ONU_PHASE),
+            client.bulk_walk(oid=_OID_VSOL_ONU_AUTH_INFO),
+        )
+
+    for id, status_ in onuif_phase.items():
+        items.append(
+            {
+                "olt_id": olt.id,
+                "id": id,
+                "pon": int(id.split(".")[0]),
+                "onu": int(id.split(".")[1]),
+                "status": status_,
+            }
+        )
+
+    for id, serial_number in onuif_auth_info.items():
+        if (
+            item := next((item for item in items if item["id"] == id), None)
+        ) is not None:
+            item["serial_number"] = serial_number
+
+    return [schemas.VSOLDashboardONUOutSchema(**item) for item in items]
 
 
 def _sort_datacom_onus(
@@ -203,23 +233,17 @@ def _sort_datacom_onus(
 
     if sort_by == "chassis":
         return sorted(
-            onus,
-            key=lambda onu: (onu.chassis, int(onu.snmp_index)),
-            reverse=is_desc,
+            onus, key=lambda onu: (onu.chassis, int(onu.snmp_index)), reverse=is_desc
         )
 
     if sort_by == "pon":
         return sorted(
-            onus,
-            key=lambda onu: (onu.pon, int(onu.snmp_index)),
-            reverse=is_desc,
+            onus, key=lambda onu: (onu.pon, int(onu.snmp_index)), reverse=is_desc
         )
 
     if sort_by == "onu":
         return sorted(
-            onus,
-            key=lambda onu: (onu.onu, int(onu.snmp_index)),
-            reverse=is_desc,
+            onus, key=lambda onu: (onu.onu, int(onu.snmp_index)), reverse=is_desc
         )
 
     if sort_by == "name":
@@ -236,9 +260,7 @@ def _sort_datacom_onus(
         return with_name + without_name
 
     return sorted(
-        onus,
-        key=lambda onu: (onu.status, int(onu.snmp_index)),
-        reverse=is_desc,
+        onus, key=lambda onu: (onu.status, int(onu.snmp_index)), reverse=is_desc
     )
 
 
@@ -254,30 +276,43 @@ def _sort_fiberhome_onus(
 
     if sort_by == "slot":
         return sorted(
-            onus,
-            key=lambda onu: (onu.slot, int(onu.snmp_index)),
-            reverse=is_desc,
+            onus, key=lambda onu: (onu.slot, int(onu.snmp_index)), reverse=is_desc
         )
 
     if sort_by == "pon":
         return sorted(
-            onus,
-            key=lambda onu: (onu.pon, int(onu.snmp_index)),
-            reverse=is_desc,
+            onus, key=lambda onu: (onu.pon, int(onu.snmp_index)), reverse=is_desc
         )
 
     if sort_by == "onu":
         return sorted(
-            onus,
-            key=lambda onu: (onu.onu, int(onu.snmp_index)),
-            reverse=is_desc,
+            onus, key=lambda onu: (onu.onu, int(onu.snmp_index)), reverse=is_desc
         )
 
     return sorted(
-        onus,
-        key=lambda onu: (onu.status, int(onu.snmp_index)),
-        reverse=is_desc,
+        onus, key=lambda onu: (onu.status, int(onu.snmp_index)), reverse=is_desc
     )
+
+
+def _sort_vsol_onus(
+    onus: list[schemas.VSOLDashboardONUOutSchema],
+    sort_by: utilities.SortVSOLDashboardBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.VSOLDashboardONUOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "onu":
+        return sorted(onus, key=lambda onu: int(onu.onu), reverse=is_desc)
+
+    if sort_by == "pon":
+        return sorted(onus, key=lambda onu: (onu.pon, int(onu.onu)), reverse=is_desc)
+
+    if sort_by == "serial_number":
+        return sorted(
+            onus, key=lambda onu: (onu.serial_number.lower(), onu.onu), reverse=is_desc
+        )
+
+    return sorted(onus, key=lambda onu: (onu.status, int(onu.onu)), reverse=is_desc)
 
 
 async def get_datacom_dashboard(
@@ -373,6 +408,46 @@ async def get_fiberhome_dashboard(
     return item_count, paginated_onus
 
 
+async def get_vsol_dashboard(
+    db: AsyncSession,
+    olt_id: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortVSOLDashboardBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    pon: PositiveInt | None = None,
+    onu: NonNegativeInt | None = None,
+    serial_number: str | None = None,
+    status: utilities.VSOLDashboardStatusLabel | None = None,
+) -> tuple[NonNegativeInt, list[schemas.VSOLDashboardONUOutSchema]]:
+    if olt_id not in _vsol_onus or not bool(len(_vsol_onus.items())):
+        olt = await cruds.get_olt_by(db=db, id=olt_id)
+        onus = await _get_vsol_onus(olt)
+        _vsol_onus[olt_id] = onus
+    else:
+        onus = _vsol_onus[olt_id]
+
+    if pon is not None:
+        onus = [entry for entry in onus if pon == entry.pon]
+
+    if onu is not None:
+        onus = [entry for entry in onus if onu == entry.onu]
+
+    if serial_number is not None and serial_number.strip():
+        filter = serial_number.strip().lower()
+        onus = [entry for entry in onus if filter in entry.serial_number.lower()]
+
+    if status is not None:
+        onus = [entry for entry in onus if status == entry.status]
+
+    onus = _sort_vsol_onus(onus=onus, sort_by=sort_by, sort_order=sort_order)
+    item_count = len(onus)
+    offset = (page - 1) * limit
+    paginated_onus = onus[offset : offset + limit]
+
+    return item_count, paginated_onus
+
+
 async def get_dashboards(db: AsyncSession):
     stmt = select(models.OLTModel).where(models.OLTModel.is_active == True)
     olts = (await db.execute(stmt)).scalars().all()
@@ -382,3 +457,5 @@ async def get_dashboards(db: AsyncSession):
             _datacom_onus[olt.id] = await _get_datacom_onus(olt)  # type: ignore
         elif bool(olt.vendor == utilities.Vendor.FIBERHOME):
             _fiberhome_onus[olt.id] = await _get_fiberhome_onus(olt)  # type: ignore
+        elif bool(olt.vendor == utilities.Vendor.VSOL):
+            _vsol_onus[olt.id] = await _get_vsol_onus(olt)  # type: ignore

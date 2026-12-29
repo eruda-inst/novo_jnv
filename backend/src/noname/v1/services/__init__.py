@@ -9,6 +9,7 @@ from .dashboard_service import (
     get_dashboards,
     get_datacom_dashboard,
     get_fiberhome_dashboard,
+    get_vsol_dashboard,
 )
 from .datacom_service import (
     get_datacom_alarms,
@@ -43,6 +44,7 @@ __all__ = [
     "get_fiberhome_pons",
     "get_fiberhome_slots",
     "get_vsol_alarms",
+    "get_vsol_dashboard",
     "get_vsol_onus",
     "get_vsol_pons",
     "login",

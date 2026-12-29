@@ -40,9 +40,30 @@ class FiberHomeDashboardStatusLabel(StrEnum):
     SECONDARY_PON_FIBER_BREAK = "Secondary PON Fiber Break"
 
 
+class VSOLDashboardStatusCode(IntEnum):
+    LOGGING = 0
+    LOS = 1
+    SYNC_MIB = 2
+    WORKING = 3
+    DYING_GASP = 4
+    AUTH_FAIL = 5
+    OFFLINE = 6
+
+
+class VSOLDashboardStatusLabel(StrEnum):
+    LOGGING = "logging"
+    LOS = "los"
+    SYNC_MIB = "syncMib"
+    WORKING = "working"
+    DYING_GASP = "dyingGasp"
+    AUTH_FAIL = "authFail"
+    OFFLINE = "offLine"
+
+
 type SortDatacomDashboardBy = Literal[
     "snmp_index", "chassis", "slot", "pon", "onu", "name", "status"
 ]
 
-
 type SortFiberHomeDashboardBy = Literal["snmp_index", "slot", "pon", "onu", "status"]
+
+type SortVSOLDashboardBy = Literal["pon", "onu", "serial_number", "status"]

@@ -2,6 +2,7 @@ from .authentication_schema import CredentialsIn, TokenOutSchema
 from .dashboard_schema import (
     DatacomDashboardONUOutSchema,
     FiberHomeDashboardONUOutSchema,
+    VSOLDashboardONUOutSchema,
 )
 from .datacom_schema import (
     DatacomAlarmOutSchema,
@@ -58,6 +59,7 @@ __all__ = [
     "UserOutSchema",
     "UserUpdateSchema",
     "VSOLAlarmOutSchema",
+    "VSOLDashboardONUOutSchema",
     "VSOLONUOutSchema",
     "VSOLPONOutSchema",
     "get_fernet",
