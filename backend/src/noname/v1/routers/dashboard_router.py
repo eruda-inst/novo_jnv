@@ -4,10 +4,10 @@ from fastapi import APIRouter, Depends, Query
 
 from noname.v1 import dependencies, schemas, services, utilities
 
-dashboard_router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+dashboard_router = APIRouter(prefix="/dashboards", tags=["Dashboards"])
 
 type _ReadPermission = Annotated[
-    None, Depends(dependencies.has_permission("dashboard:ver"))
+    None, Depends(dependencies.has_permission("dashboards:ver"))
 ]
 
 
