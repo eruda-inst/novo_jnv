@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Body, Depends, Query, status
 from pydantic import PositiveInt
 
-from noname.v1 import cruds, dependencies, models, schemas, utilities
+from noname.v1 import cruds, dependencies, models, schemas, services, utilities
 
 user_router = APIRouter(prefix="/users", tags=["Users"])
 
@@ -14,6 +14,7 @@ user_router = APIRouter(prefix="/users", tags=["Users"])
 async def create(
     db: utilities.DatabaseDependency,
     _: Annotated[None, Depends(dependencies.has_permission("usuarios:criar"))],
+    current_user: Annotated[models.UserModel, Depends(dependencies.get_current_user)],
     data: Annotated[schemas.UserInSchema, Body(description="Data of the user.")],
 ) -> schemas.UserOutSchema:
     """
@@ -21,8 +22,11 @@ async def create(
 
     Persists a new user to the database using the supplied input schema and returns the newly created user, including its generated ID.
     """
-    created_user = await cruds.create_user(db=db, data=data)
-    return schemas.UserOutSchema.model_validate(created_user)
+    return await services.create_user(
+        db=db,
+        current_user_id=current_user.id,  # type: ignore
+        data=data,
+    )
 
 
 @user_router.get(path="/", summary="List users with filters, sorting, and pagination.")

@@ -23,9 +23,11 @@ from .fiberhome_service import (
     get_fiberhome_pons,
     get_fiberhome_slots,
 )
+from .user_service import create_user
 from .vsol_service import get_vsol_alarms, get_vsol_onus, get_vsol_pons
 
 __all__ = [
+    "create_user",
     "delete_expired_access_tokens",
     "delete_expired_refresh_tokens",
     "get_dashboards",
