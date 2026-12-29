@@ -16,6 +16,7 @@ type _ReadPermission = Annotated[
     summary="List ONUs from a Datacom OLT for the dashboard with filters, sorting, and pagination.",
 )
 async def get_datacom_dashboard(
+    db: utilities.DatabaseDependency,
     _: _ReadPermission,
     olt_id: utilities.OLT_IDQueryParameter,
     page: utilities.PageQueryParameter = 1,
@@ -49,7 +50,8 @@ async def get_datacom_dashboard(
 
     Queries the Datacom SNMP ONU interface table and supports exact filtering on `chassis`, `slot`, `pon`, `onu`, and `status`, as well as case-insensitive partial matching on `name`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `snmp_index` in ascending order, with null `name` values placed last when sorting by name), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
-    item_count, onus = services.get_datacom_dashboard(
+    item_count, onus = await services.get_datacom_dashboard(
+        db=db,
         olt_id=olt_id,
         page=page,
         limit=limit,
@@ -63,6 +65,57 @@ async def get_datacom_dashboard(
         status=status,
     )
     return schemas.ListOutSchema[schemas.DatacomDashboardONUOutSchema](
+        data=onus,
+        meta=schemas.MetaOutSchema(page=page, limit=limit, item_count=item_count),
+    )
+
+
+@dashboard_router.get(
+    path="/fiberhome",
+    summary="List ONUs from a FiberHome OLT for the dashboard with filters, sorting, and pagination.",
+)
+async def get_fiberhome_dashboard(
+    db: utilities.DatabaseDependency,
+    _: _ReadPermission,
+    olt_id: utilities.OLT_IDQueryParameter,
+    page: utilities.PageQueryParameter = 1,
+    limit: utilities.LimitQueryParameter = 10,
+    sort_by: utilities.SortByQueryParameter[
+        utilities.SortFiberHomeDashboardBy
+    ] = "snmp_index",
+    sort_order: utilities.SortOrderQueryParameter = "asc",
+    slot: Annotated[
+        int | None, Query(ge=1, description="Exact filter by slot number.")
+    ] = None,
+    pon: Annotated[
+        int | None, Query(ge=1, description="Exact filter by PON port number.")
+    ] = None,
+    onu: Annotated[
+        int | None, Query(ge=0, description="Exact filter by ONU number.")
+    ] = None,
+    status: Annotated[
+        utilities.FiberHomeDashboardStatusLabel | None,
+        Query(description="Exact filter by operational status."),
+    ] = None,
+) -> schemas.ListOutSchema[schemas.FiberHomeDashboardONUOutSchema]:
+    """
+    Retrieve a paginated list of ONUs from a FiberHome OLT for the dashboard, optionally filtered and sorted.
+
+    Queries the FiberHome SNMP ONU interface table and supports exact filtering on `slot`, `pon`, `onu`, and `status`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `snmp_index` in ascending order, are paginated using `page` and `limit`, and the response includes metadata with the total item count.
+    """
+    item_count, onus = await services.get_fiberhome_dashboard(
+        db=db,
+        olt_id=olt_id,
+        page=page,
+        limit=limit,
+        sort_by=sort_by,
+        sort_order=sort_order,
+        slot=slot,
+        pon=pon,
+        onu=onu,
+        status=status,
+    )
+    return schemas.ListOutSchema[schemas.FiberHomeDashboardONUOutSchema](
         data=onus,
         meta=schemas.MetaOutSchema(page=page, limit=limit, item_count=item_count),
     )

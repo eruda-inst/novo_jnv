@@ -22,6 +22,27 @@ class DatacomDashboardStatusLabel(StrEnum):
     LOWER_LAYER_DOWN = "Lower Layer Down"
 
 
+class FiberHomeDashboardStatusCode(IntEnum):
+    LOS = 0
+    ONLINE = 1
+    POWER_FAILURE = 2
+    OFFLINE = 3
+    PON_FIBER_BREAK = 4
+    SECONDARY_PON_FIBER_BREAK = 6
+
+
+class FiberHomeDashboardStatusLabel(StrEnum):
+    LOS = "LOS"
+    ONLINE = "Online"
+    POWER_FAILURE = "Power Failure"
+    OFFLINE = "Offline"
+    PON_FIBER_BREAK = "PON Fiber Break"
+    SECONDARY_PON_FIBER_BREAK = "Secondary PON Fiber Break"
+
+
 type SortDatacomDashboardBy = Literal[
     "snmp_index", "chassis", "slot", "pon", "onu", "name", "status"
 ]
+
+
+type SortFiberHomeDashboardBy = Literal["snmp_index", "slot", "pon", "onu", "status"]

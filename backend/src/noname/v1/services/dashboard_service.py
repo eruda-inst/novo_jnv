@@ -8,7 +8,7 @@ from pydantic import NonNegativeInt, PositiveInt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from noname.v1 import clients, models, schemas, utilities
+from noname.v1 import clients, cruds, models, schemas, utilities
 
 _GPON_RE: Final[re.Pattern[str]] = re.compile(
     r"(?ai)\b(\d+)/(\d+)/(\d+)-(?:onu)-(\d+)\b"
@@ -16,13 +16,19 @@ _GPON_RE: Final[re.Pattern[str]] = re.compile(
 
 _OID_DATACOM_ONU_DESCR: Final[str] = "1.3.6.1.4.1.3709.3.6.2.1.1.3"
 _OID_DATACOM_ONU_TYPE: Final[str] = "1.3.6.1.4.1.3709.3.6.2.1.1.4"
-_OID_ONU_DATACOM_NAME: Final[str] = "1.3.6.1.4.1.3709.3.6.2.1.1.5"
-_OID_ONU_DATACOM_STATUS: Final[str] = "1.3.6.1.4.1.3709.3.6.2.1.1.7"
+_OID_DATACOM_ONU_NAME: Final[str] = "1.3.6.1.4.1.3709.3.6.2.1.1.5"
+_OID_DATACOM_ONU_STATUS: Final[str] = "1.3.6.1.4.1.3709.3.6.2.1.1.7"
 
-_ONU_GPON_TYPE_CODE: Final[PositiveInt] = 270
+_OID_FIBERHOME_ONU_SLOT: Final[str] = "1.3.6.1.4.1.5875.800.3.10.1.1.2"
+_OID_FIBERHOME_ONU_PON: Final[str] = "1.3.6.1.4.1.5875.800.3.10.1.1.3"
+_OID_FIBERHOME_ONU_ONU_ID: Final[str] = "1.3.6.1.4.1.5875.800.3.10.1.1.4"
+_OID_FIBERHOME_ONU_STATUS: Final[str] = "1.3.6.1.4.1.5875.800.3.10.1.1.11"
+
+_DATACOM_ONU_GPON_TYPE_CODE: Final[PositiveInt] = 270
 
 
 _datacom_onus: dict[PositiveInt, list[schemas.DatacomDashboardONUOutSchema]] = {}
+_fiberhome_onus: dict[PositiveInt, list[schemas.FiberHomeDashboardONUOutSchema]] = {}
 
 
 def _build_snmp_client(
@@ -90,12 +96,12 @@ async def _get_datacom_onus(
         onuif_descr, onuif_type, onuif_name, onuif_oper_status = await asyncio.gather(
             client.bulk_walk(oid=_OID_DATACOM_ONU_DESCR),
             client.bulk_walk(oid=_OID_DATACOM_ONU_TYPE),
-            client.bulk_walk(oid=_OID_ONU_DATACOM_NAME),
-            client.bulk_walk(oid=_OID_ONU_DATACOM_STATUS),
+            client.bulk_walk(oid=_OID_DATACOM_ONU_NAME),
+            client.bulk_walk(oid=_OID_DATACOM_ONU_STATUS),
         )
 
     for snmp_index, type_ in onuif_type.items():
-        if type_ == _ONU_GPON_TYPE_CODE:
+        if type_ == _DATACOM_ONU_GPON_TYPE_CODE:
             items.append({"snmp_index": snmp_index})
 
     for snmp_index, description in onuif_descr.items():
@@ -134,6 +140,53 @@ async def _get_datacom_onus(
             item["status"] = status_code
 
     onus = [schemas.DatacomDashboardONUOutSchema(**item) for item in items]
+
+    return onus
+
+
+async def _get_fiberhome_onus(
+    olt: models.OLTModel,
+) -> list[schemas.FiberHomeDashboardONUOutSchema]:
+    items = []
+    onus: list[schemas.FiberHomeDashboardONUOutSchema] = []
+    client = _build_snmp_client(olt=olt, expected_vendor=utilities.Vendor.FIBERHOME)
+
+    async with client:
+        onuif_slot, onuif_pon, onuif_onu_id, onuif_status = await asyncio.gather(
+            client.bulk_walk(oid=_OID_FIBERHOME_ONU_SLOT),
+            client.bulk_walk(oid=_OID_FIBERHOME_ONU_PON),
+            client.bulk_walk(oid=_OID_FIBERHOME_ONU_ONU_ID),
+            client.bulk_walk(oid=_OID_FIBERHOME_ONU_STATUS),
+        )
+
+    for snmp_index, slot in onuif_slot.items():
+        items.append({"olt_id": olt.id, "snmp_index": snmp_index, "slot": slot})
+
+    for snmp_index, pon in onuif_pon.items():
+        if (
+            item := next(
+                (item for item in items if item["snmp_index"] == snmp_index), None
+            )
+        ) is not None:
+            item["pon"] = pon
+
+    for snmp_index, onu in onuif_onu_id.items():
+        if (
+            item := next(
+                (item for item in items if item["snmp_index"] == snmp_index), None
+            )
+        ) is not None:
+            item["onu"] = onu
+
+    for snmp_index, status_ in onuif_status.items():
+        if (
+            item := next(
+                (item for item in items if item["snmp_index"] == snmp_index), None
+            )
+        ) is not None:
+            item["status"] = status_
+
+    onus = [schemas.FiberHomeDashboardONUOutSchema(**item) for item in items]
 
     return onus
 
@@ -189,7 +242,46 @@ def _sort_datacom_onus(
     )
 
 
-def get_datacom_dashboard(
+def _sort_fiberhome_onus(
+    onus: list[schemas.FiberHomeDashboardONUOutSchema],
+    sort_by: utilities.SortFiberHomeDashboardBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.FiberHomeDashboardONUOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "snmp_index":
+        return sorted(onus, key=lambda onu: int(onu.snmp_index), reverse=is_desc)
+
+    if sort_by == "slot":
+        return sorted(
+            onus,
+            key=lambda onu: (onu.slot, int(onu.snmp_index)),
+            reverse=is_desc,
+        )
+
+    if sort_by == "pon":
+        return sorted(
+            onus,
+            key=lambda onu: (onu.pon, int(onu.snmp_index)),
+            reverse=is_desc,
+        )
+
+    if sort_by == "onu":
+        return sorted(
+            onus,
+            key=lambda onu: (onu.onu, int(onu.snmp_index)),
+            reverse=is_desc,
+        )
+
+    return sorted(
+        onus,
+        key=lambda onu: (onu.status, int(onu.snmp_index)),
+        reverse=is_desc,
+    )
+
+
+async def get_datacom_dashboard(
+    db: AsyncSession,
     olt_id: PositiveInt,
     page: PositiveInt,
     limit: PositiveInt,
@@ -202,10 +294,12 @@ def get_datacom_dashboard(
     name: str | None = None,
     status: utilities.DatacomDashboardStatusLabel | None = None,
 ) -> tuple[NonNegativeInt, list[schemas.DatacomDashboardONUOutSchema]]:
-    if olt_id not in _datacom_onus:
-        return 0, []
-
-    onus = _datacom_onus[olt_id]
+    if olt_id not in _datacom_onus or not bool(len(_datacom_onus.items())):
+        olt = await cruds.get_olt_by(db=db, id=olt_id)
+        onus = await _get_datacom_onus(olt)
+        _datacom_onus[olt_id] = onus
+    else:
+        onus = _datacom_onus[olt_id]
 
     if chassis is not None:
         onus = [entry for entry in onus if chassis == entry.chassis]
@@ -240,6 +334,45 @@ def get_datacom_dashboard(
     return item_count, paginated_onus
 
 
+async def get_fiberhome_dashboard(
+    db: AsyncSession,
+    olt_id: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortFiberHomeDashboardBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    slot: PositiveInt | None = None,
+    pon: PositiveInt | None = None,
+    onu: NonNegativeInt | None = None,
+    status: utilities.FiberHomeDashboardStatusLabel | None = None,
+) -> tuple[NonNegativeInt, list[schemas.FiberHomeDashboardONUOutSchema]]:
+    if olt_id not in _fiberhome_onus or not bool(len(_fiberhome_onus.items())):
+        olt = await cruds.get_olt_by(db=db, id=olt_id)
+        onus = await _get_fiberhome_onus(olt)
+        _fiberhome_onus[olt_id] = onus
+    else:
+        onus = _fiberhome_onus[olt_id]
+
+    if slot is not None:
+        onus = [entry for entry in onus if slot == entry.slot]
+
+    if pon is not None:
+        onus = [entry for entry in onus if pon == entry.pon]
+
+    if onu is not None:
+        onus = [entry for entry in onus if onu == entry.onu]
+
+    if status is not None:
+        onus = [entry for entry in onus if status == entry.status]
+
+    onus = _sort_fiberhome_onus(onus=onus, sort_by=sort_by, sort_order=sort_order)
+    item_count = len(onus)
+    offset = (page - 1) * limit
+    paginated_onus = onus[offset : offset + limit]
+
+    return item_count, paginated_onus
+
+
 async def get_dashboards(db: AsyncSession):
     stmt = select(models.OLTModel).where(models.OLTModel.is_active == True)
     olts = (await db.execute(stmt)).scalars().all()
@@ -247,3 +380,5 @@ async def get_dashboards(db: AsyncSession):
     for olt in olts:
         if bool(olt.vendor == utilities.Vendor.DATACOM):
             _datacom_onus[olt.id] = await _get_datacom_onus(olt)  # type: ignore
+        elif bool(olt.vendor == utilities.Vendor.FIBERHOME):
+            _fiberhome_onus[olt.id] = await _get_fiberhome_onus(olt)  # type: ignore

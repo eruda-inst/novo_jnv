@@ -1,7 +1,10 @@
 from .dashboard_type import (
     DatacomDashboardStatusCode,
     DatacomDashboardStatusLabel,
+    FiberHomeDashboardStatusCode,
+    FiberHomeDashboardStatusLabel,
     SortDatacomDashboardBy,
+    SortFiberHomeDashboardBy,
 )
 from .datacom_type import (
     DatacomAlarmName,
@@ -63,6 +66,8 @@ __all__ = [
     "DatacomSlotRole",
     "DatacomSlotStatus",
     "EnabledDisabled",
+    "FiberHomeDashboardStatusCode",
+    "FiberHomeDashboardStatusLabel",
     "FiberHomeONUAlarmDescription",
     "FiberHomeONUOSTCode",
     "FiberHomeONUOSTLabel",
@@ -83,6 +88,7 @@ __all__ = [
     "SortDatacomONUsBy",
     "SortDatacomPONsBy",
     "SortDatacomSlotsBy",
+    "SortFiberHomeDashboardBy",
     "SortFiberHomeONUAlarmsBy",
     "SortFiberHomeONUsBy",
     "SortFiberHomePONAlarmsBy",
