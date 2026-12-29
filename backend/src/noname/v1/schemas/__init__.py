@@ -1,5 +1,8 @@
 from .authentication_schema import CredentialsIn, TokenOutSchema
-from .dashboard_schema import DatacomDashboardONUOutSchema
+from .dashboard_schema import (
+    DatacomDashboardONUOutSchema,
+    FiberHomeDashboardONUOutSchema,
+)
 from .datacom_schema import (
     DatacomAlarmOutSchema,
     DatacomONUOutSchema,
@@ -32,6 +35,7 @@ __all__ = [
     "DatacomONUOutSchema",
     "DatacomPONOutSchema",
     "DatacomSlotOutSchema",
+    "FiberHomeDashboardONUOutSchema",
     "FiberHomeONUAlarmOutSchema",
     "FiberHomeONUOutSchema",
     "FiberHomePONAlarmOutSchema",
