@@ -65,6 +65,12 @@ ROLES: Final[list[Role]] = [
         "name": "Administrador de OLTs V-SOL",
         "description": "Permite executar comandos de criação, deleção, edição e visualização em OLTs V-SOL.",
     },
+    # dashboards_analista
+    {
+        "code": "dashboards_analista",
+        "name": "Analista de dashboards",
+        "description": "Permite ver métricas e gráficos de dashboards.",
+    },
     # administrador
     {
         "code": "administrador",

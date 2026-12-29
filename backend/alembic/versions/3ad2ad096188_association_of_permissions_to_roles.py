@@ -68,6 +68,8 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
         "vsol:editar",
         "vsol:apagar",
     ],
+    # Dashboard
+    "dashboards_analista": ["dashboards:ver"],
     # Administrator
     "administrador": [
         # Users
@@ -105,6 +107,8 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
         "vsol:ver",
         "vsol:editar",
         "vsol:apagar",
+        # Dashboards
+        "dashboards:ver",
     ],
     # Super administrador
     "super_administrador": [
@@ -143,6 +147,8 @@ ROLE_PERMISSIONS: dict[str, list[str]] = {
         "vsol:ver",
         "vsol:editar",
         "vsol:apagar",
+        # Dashboards
+        "dashboards:ver",
     ],
 }
 

@@ -162,6 +162,12 @@ PERMISSIONS: Final[list[Permission]] = [
         "code": "vsol:apagar",
         "description": "Permite executar comandos de deleção em OLTs V-SOL.",
     },
+    # Dashboards
+    {
+        "name": "Ver dashboards",
+        "code": "dashboards:ver",
+        "description": "Permite ver métricas e gráficos de dashboards.",
+    },
 ]
 
 
