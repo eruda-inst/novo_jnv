@@ -165,7 +165,7 @@ async def _get_fiberhome_onus(
 async def _get_vsol_onus(
     olt: models.OLTModel,
 ) -> list[schemas.VSOLDashboardONUOutSchema]:
-    items = []
+    items = {}
     client = _build_snmp_client(olt=olt, expected_vendor=utilities.Vendor.VSOL)
 
     async with client:
@@ -175,21 +175,17 @@ async def _get_vsol_onus(
         )
 
     for id, status_ in onuif_phase.items():
-        items.append(
-            {
-                "olt_id": olt.id,
-                "id": id,
-                "pon": int(id.split(".")[0]),
-                "onu": int(id.split(".")[1]),
-                "status": status_,
-            }
-        )
+        items[id] = {
+            "olt_id": olt.id,
+            "id": id,
+            "pon": int(id.split(".")[0]),
+            "onu": int(id.split(".")[1]),
+            "status": status_,
+        }
 
     for id, serial_number in onuif_auth_info.items():
-        if (
-            item := next((item for item in items if item["id"] == id), None)
-        ) is not None:
-            item["serial_number"] = serial_number
+        if id in items:
+            items[id]["serial_number"] = serial_number
 
     return [schemas.VSOLDashboardONUOutSchema(**item) for item in items]
 
