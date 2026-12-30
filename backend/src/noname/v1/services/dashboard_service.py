@@ -1,5 +1,7 @@
 import asyncio
+import logging
 import re
+from contextlib import asynccontextmanager
 from typing import Final
 
 from cryptography.fernet import InvalidToken
@@ -8,7 +10,9 @@ from pydantic import NonNegativeInt, PositiveInt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from noname.v1 import clients, cruds, models, schemas, utilities
+from noname.v1 import clients, cruds, database, models, schemas, utilities
+
+logger = logging.getLogger(__name__)
 
 _GPON_RE: Final[re.Pattern[str]] = re.compile(
     r"(?ai)\b(\d+)/(\d+)/(\d+)-(?:onu)-(\d+)\b"
@@ -29,6 +33,8 @@ _OID_VSOL_ONU_AUTH_INFO: Final[str] = "1.3.6.1.4.1.37950.1.1.6.1.1.2.1.5"
 
 _DATACOM_ONU_GPON_TYPE_CODE: Final[PositiveInt] = 270
 
+_SNMP_OLT_CONCURRENCY: Final[int] = 10
+_snmp_semaphore: Final[asyncio.Semaphore] = asyncio.Semaphore(_SNMP_OLT_CONCURRENCY)
 
 _datacom_onus: dict[PositiveInt, list[schemas.DatacomDashboardONUOutSchema]] = {}
 _fiberhome_onus: dict[PositiveInt, list[schemas.FiberHomeDashboardONUOutSchema]] = {}
@@ -284,7 +290,7 @@ def _sort_vsol_onus(
     return sorted(onus, key=lambda onu: (onu.status, int(onu.onu)), reverse=is_desc)
 
 
-async def get_datacom_dashboard(
+async def get_datacom_dashboards(
     db: AsyncSession,
     olt_id: PositiveInt,
     page: PositiveInt,
@@ -338,7 +344,7 @@ async def get_datacom_dashboard(
     return item_count, paginated_onus
 
 
-async def get_fiberhome_dashboard(
+async def get_fiberhome_dashboards(
     db: AsyncSession,
     olt_id: PositiveInt,
     page: PositiveInt,
@@ -377,7 +383,7 @@ async def get_fiberhome_dashboard(
     return item_count, paginated_onus
 
 
-async def get_vsol_dashboard(
+async def get_vsol_dashboards(
     db: AsyncSession,
     olt_id: PositiveInt,
     page: PositiveInt,
@@ -417,14 +423,112 @@ async def get_vsol_dashboard(
     return item_count, paginated_onus
 
 
-async def get_dashboards(db: AsyncSession):
-    stmt = select(models.OLTModel).where(models.OLTModel.is_active == True)
-    olts = (await db.execute(stmt)).scalars().all()
+async def _update_datacom_olt(
+    olt: models.OLTModel,
+) -> tuple[PositiveInt, list[schemas.DatacomDashboardONUOutSchema] | None]:
+    async with _snmp_semaphore:
+        try:
+            return olt.id, await _get_datacom_onus(olt)  # type: ignore
+        except (OSError, RuntimeError, ValueError, HTTPException) as exc:
+            logger.warning("Falha ao atualizar OLT Datacom %s: %s", olt.id, exc)
+            return olt.id, None  # type: ignore
 
-    for olt in olts:
-        if bool(olt.vendor == utilities.Vendor.DATACOM):
-            _datacom_onus[olt.id] = await _get_datacom_onus(olt)  # type: ignore
-        elif bool(olt.vendor == utilities.Vendor.FIBERHOME):
-            _fiberhome_onus[olt.id] = await _get_fiberhome_onus(olt)  # type: ignore
-        elif bool(olt.vendor == utilities.Vendor.VSOL):
-            _vsol_onus[olt.id] = await _get_vsol_onus(olt)  # type: ignore
+
+async def update_datacom_dashboards() -> None:
+    async with asynccontextmanager(database.get_db)() as db:
+        stmt = select(models.OLTModel).where(
+            models.OLTModel.is_active == True,
+            models.OLTModel.vendor == utilities.Vendor.DATACOM,
+        )
+        olts = (await db.execute(stmt)).scalars().all()
+
+        results = await asyncio.gather(
+            *(_update_datacom_olt(olt) for olt in olts),
+            return_exceptions=True,
+        )
+
+        for result in results:
+            if isinstance(result, asyncio.CancelledError):
+                raise result
+            if isinstance(result, BaseException):
+                logger.error(
+                    "Erro inesperado ao atualizar dashboards Datacom: %s", result
+                )
+                continue
+            olt_id, onus = result
+            if onus is not None:
+                _datacom_onus[olt_id] = onus
+
+
+async def _update_fiberhome_olt(
+    olt: models.OLTModel,
+) -> tuple[PositiveInt, list[schemas.FiberHomeDashboardONUOutSchema] | None]:
+    async with _snmp_semaphore:
+        try:
+            return olt.id, await _get_fiberhome_onus(olt)  # type: ignore
+        except (OSError, RuntimeError, ValueError, HTTPException) as exc:
+            logger.warning("Falha ao atualizar OLT FiberHome %s: %s", olt.id, exc)
+            return olt.id, None  # type: ignore
+
+
+async def update_fiberhome_dashboards() -> None:
+    async with asynccontextmanager(database.get_db)() as db:
+        stmt = select(models.OLTModel).where(
+            models.OLTModel.is_active == True,
+            models.OLTModel.vendor == utilities.Vendor.FIBERHOME,
+        )
+        olts = (await db.execute(stmt)).scalars().all()
+
+        results = await asyncio.gather(
+            *(_update_fiberhome_olt(olt) for olt in olts),
+            return_exceptions=True,
+        )
+
+        for result in results:
+            if isinstance(result, asyncio.CancelledError):
+                raise result
+            if isinstance(result, BaseException):
+                logger.error(
+                    "Erro inesperado ao atualizar dashboards FiberHome: %s", result
+                )
+                continue
+            olt_id, onus = result
+            if onus is not None:
+                _fiberhome_onus[olt_id] = onus
+
+
+async def _update_vsol_olt(
+    olt: models.OLTModel,
+) -> tuple[PositiveInt, list[schemas.VSOLDashboardONUOutSchema] | None]:
+    async with _snmp_semaphore:
+        try:
+            return olt.id, await _get_vsol_onus(olt)  # type: ignore
+        except (OSError, RuntimeError, ValueError, HTTPException) as exc:
+            logger.warning("Falha ao atualizar OLT V-SOL %s: %s", olt.id, exc)
+            return olt.id, None  # type: ignore
+
+
+async def update_vsol_dashboards() -> None:
+    async with asynccontextmanager(database.get_db)() as db:
+        stmt = select(models.OLTModel).where(
+            models.OLTModel.is_active == True,
+            models.OLTModel.vendor == utilities.Vendor.VSOL,
+        )
+        olts = (await db.execute(stmt)).scalars().all()
+
+        results = await asyncio.gather(
+            *(_update_vsol_olt(olt) for olt in olts),
+            return_exceptions=True,
+        )
+
+        for result in results:
+            if isinstance(result, asyncio.CancelledError):
+                raise result
+            if isinstance(result, BaseException):
+                logger.error(
+                    "Erro inesperado ao atualizar dashboards V-SOL: %s", result
+                )
+                continue
+            olt_id, onus = result
+            if onus is not None:
+                _vsol_onus[olt_id] = onus

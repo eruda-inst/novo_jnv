@@ -20,7 +20,7 @@ from pysnmp.proto.errind import RequestTimedOut
 
 from noname.v1 import utilities
 
-_DEFAULT_TIMEOUT: Final[float] = 99.9
+_DEFAULT_TIMEOUT: Final[float] = 30.0
 _DEFAULT_RETRIES: Final[int] = 1
 _DEFAULT_MAX_REPETITIONS: Final[int] = 50
 

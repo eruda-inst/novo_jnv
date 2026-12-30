@@ -15,7 +15,7 @@ type _ReadPermission = Annotated[
     path="/datacom",
     summary="List ONUs from a Datacom OLT for the dashboard with filters, sorting, and pagination.",
 )
-async def get_datacom_dashboard(
+async def get_datacom_dashboards(
     db: utilities.DatabaseDependency,
     _: _ReadPermission,
     olt_id: utilities.OLT_IDQueryParameter,
@@ -50,7 +50,7 @@ async def get_datacom_dashboard(
 
     Queries the Datacom SNMP ONU interface table and supports exact filtering on `chassis`, `slot`, `pon`, `onu`, and `status`, as well as case-insensitive partial matching on `name`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `snmp_index` in ascending order, with null `name` values placed last when sorting by name), are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
-    item_count, onus = await services.get_datacom_dashboard(
+    item_count, onus = await services.get_datacom_dashboards(
         db=db,
         olt_id=olt_id,
         page=page,
@@ -74,7 +74,7 @@ async def get_datacom_dashboard(
     path="/fiberhome",
     summary="List ONUs from a FiberHome OLT for the dashboard with filters, sorting, and pagination.",
 )
-async def get_fiberhome_dashboard(
+async def get_fiberhome_dashboards(
     db: utilities.DatabaseDependency,
     _: _ReadPermission,
     olt_id: utilities.OLT_IDQueryParameter,
@@ -103,7 +103,7 @@ async def get_fiberhome_dashboard(
 
     Queries the FiberHome SNMP ONU interface table and supports exact filtering on `slot`, `pon`, `onu`, and `status`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `snmp_index` in ascending order, are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
-    item_count, onus = await services.get_fiberhome_dashboard(
+    item_count, onus = await services.get_fiberhome_dashboards(
         db=db,
         olt_id=olt_id,
         page=page,
@@ -125,7 +125,7 @@ async def get_fiberhome_dashboard(
     path="/vsol",
     summary="List ONUs from a V-SOL OLT for the dashboard with filters, sorting, and pagination.",
 )
-async def get_vsol_dashboard(
+async def get_vsol_dashboards(
     db: utilities.DatabaseDependency,
     _: _ReadPermission,
     olt_id: utilities.OLT_IDQueryParameter,
@@ -152,7 +152,7 @@ async def get_vsol_dashboard(
 
     Queries the V-SOL SNMP ONU interface table and supports exact filtering on `pon`, `onu`, and `status`, as well as case-insensitive partial matching on `serial_number`. Results can be sorted by `sort_by` and `sort_order` (defaulting to `onu` in ascending order, are paginated using `page` and `limit`, and the response includes metadata with the total item count.
     """
-    item_count, onus = await services.get_vsol_dashboard(
+    item_count, onus = await services.get_vsol_dashboards(
         db=db,
         olt_id=olt_id,
         page=page,

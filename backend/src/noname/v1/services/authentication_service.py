@@ -1,6 +1,7 @@
 import datetime as dt
 import secrets
 import uuid
+from contextlib import asynccontextmanager
 from typing import Final
 
 import jwt
@@ -13,7 +14,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from noname.v1 import config, models, schemas
+from noname.v1 import config, database, models, schemas
 
 ph = PasswordHasher()
 
@@ -176,31 +177,33 @@ async def refresh(db: AsyncSession, refresh_token: str) -> schemas.TokenOutSchem
     return schemas.TokenOutSchema(access_token=new_access, refresh_token=new_refresh)
 
 
-async def delete_expired_access_tokens(db: AsyncSession) -> None:
-    now = dt.datetime.now(dt.UTC)
-    stmt = delete(models.RevokedAccessTokenModel).where(
-        models.RevokedAccessTokenModel.expires_at < now
-    )
+async def delete_expired_access_tokens() -> None:
+    async with asynccontextmanager(database.get_db)() as db:
+        now = dt.datetime.now(dt.UTC)
+        stmt = delete(models.RevokedAccessTokenModel).where(
+            models.RevokedAccessTokenModel.expires_at < now
+        )
 
-    try:
-        await db.execute(stmt)
-        await db.commit()
-    except SQLAlchemyError:
-        await db.rollback()
-        logger.exception("Erro ao limpar access tokens expirados.")
-        raise
+        try:
+            await db.execute(stmt)
+            await db.commit()
+        except SQLAlchemyError:
+            await db.rollback()
+            logger.exception("Erro ao limpar access tokens expirados.")
+            raise
 
 
-async def delete_expired_refresh_tokens(db: AsyncSession):
-    now = dt.datetime.now(dt.UTC)
-    stmt = delete(models.ActiveRefreshTokenModel).where(
-        models.ActiveRefreshTokenModel.expires_at < now
-    )
+async def delete_expired_refresh_tokens():
+    async with asynccontextmanager(database.get_db)() as db:
+        now = dt.datetime.now(dt.UTC)
+        stmt = delete(models.ActiveRefreshTokenModel).where(
+            models.ActiveRefreshTokenModel.expires_at < now
+        )
 
-    try:
-        await db.execute(stmt)
-        await db.commit()
-    except SQLAlchemyError:
-        await db.rollback()
-        logger.exception("Erro ao limpar access tokens expirados.")
-        raise
+        try:
+            await db.execute(stmt)
+            await db.commit()
+        except SQLAlchemyError:
+            await db.rollback()
+            logger.exception("Erro ao limpar access tokens expirados.")
+            raise

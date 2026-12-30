@@ -5,50 +5,57 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import HttpUrl
 
-from noname.v1 import api, config, database, schemas, services
+from noname.v1 import api, config, schemas, services
 
 scheduler = AsyncIOScheduler()
-
-
-async def run_delete_expired_access_tokens():
-    async with asynccontextmanager(database.get_db)() as db:
-        await services.delete_expired_access_tokens(db)
-
-
-async def run_delete_expired_refresh_tokens():
-    async with asynccontextmanager(database.get_db)() as db:
-        await services.delete_expired_refresh_tokens(db)
-
-
-async def run_get_dashboards():
-    async with asynccontextmanager(database.get_db)() as db:
-        await services.get_dashboards(db)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     scheduler.add_job(
-        func=run_delete_expired_access_tokens,
+        func=services.delete_expired_access_tokens,
         trigger="interval",
         minutes=60,
         id="delete_expired_access_tokens",
         replace_existing=True,
+        max_instances=1,
     )
     scheduler.add_job(
-        func=run_delete_expired_refresh_tokens,
+        func=services.delete_expired_refresh_tokens,
         trigger="cron",
         hour=3,
         minute=30,
         timezone=config.settings.timezone,
         id="delete_expired_refresh_tokens",
         replace_existing=True,
+        max_instances=1,
     )
     scheduler.add_job(
-        func=run_get_dashboards,
+        func=services.update_datacom_dashboards,
         trigger="interval",
-        seconds=30,
-        id="get_dashboards",
+        seconds=60,
+        id="update_datacom_dashboards",
         replace_existing=True,
+        max_instances=2,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        func=services.update_fiberhome_dashboards,
+        trigger="interval",
+        seconds=60,
+        id="update_fiberhome_dashboards",
+        replace_existing=True,
+        max_instances=2,
+        coalesce=True,
+    )
+    scheduler.add_job(
+        func=services.update_vsol_dashboards,
+        trigger="interval",
+        seconds=60,
+        id="update_vsol_dashboards",
+        replace_existing=True,
+        max_instances=2,
+        coalesce=True,
     )
     scheduler.start()
 
