@@ -133,7 +133,7 @@ async def _get_datacom_onus(
 async def _get_fiberhome_onus(
     olt: models.OLTModel,
 ) -> list[schemas.FiberHomeDashboardONUOutSchema]:
-    items = []
+    items = {}
     client = _build_snmp_client(olt=olt, expected_vendor=utilities.Vendor.FIBERHOME)
 
     async with client:
@@ -145,33 +145,21 @@ async def _get_fiberhome_onus(
         )
 
     for snmp_index, slot in onuif_slot.items():
-        items.append({"olt_id": olt.id, "snmp_index": snmp_index, "slot": slot})
+        items[snmp_index] = {"olt_id": olt.id, "snmp_index": snmp_index, "slot": slot}
 
     for snmp_index, pon in onuif_pon.items():
-        if (
-            item := next(
-                (item for item in items if item["snmp_index"] == snmp_index), None
-            )
-        ) is not None:
-            item["pon"] = pon
+        if snmp_index in items:
+            items[snmp_index]["pon"] = pon
 
     for snmp_index, onu in onuif_onu_id.items():
-        if (
-            item := next(
-                (item for item in items if item["snmp_index"] == snmp_index), None
-            )
-        ) is not None:
-            item["onu"] = onu
+        if snmp_index in items:
+            items[snmp_index]["onu"] = onu
 
     for snmp_index, status_ in onuif_status.items():
-        if (
-            item := next(
-                (item for item in items if item["snmp_index"] == snmp_index), None
-            )
-        ) is not None:
-            item["status"] = status_
+        if snmp_index in items:
+            items[snmp_index]["status"] = status_
 
-    return [schemas.FiberHomeDashboardONUOutSchema(**item) for item in items]
+    return [schemas.FiberHomeDashboardONUOutSchema(**item) for item in items.values()]
 
 
 async def _get_vsol_onus(
