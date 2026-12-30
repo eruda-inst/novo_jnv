@@ -20,9 +20,9 @@ from pysnmp.proto.errind import RequestTimedOut
 
 from photon.v1 import utilities
 
-_DEFAULT_TIMEOUT: Final[float] = 60.0
-_DEFAULT_RETRIES: Final[int] = 1
-_DEFAULT_MAX_REPETITIONS: Final[int] = 50
+_DEFAULT_TIMEOUT: Final[float] = 30.0
+_DEFAULT_RETRIES: Final[int] = 2
+_DEFAULT_MAX_REPETITIONS: Final[int] = 15
 
 _MP_MODELS: Final[dict[utilities.SNMPVersion, int]] = {"1": 0, "2c": 1}
 
