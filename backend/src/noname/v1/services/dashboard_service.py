@@ -92,7 +92,7 @@ def _build_snmp_client(
 async def _get_datacom_onus(
     olt: models.OLTModel,
 ) -> list[schemas.DatacomDashboardONUOutSchema]:
-    items = []
+    items = {}
     client = _build_snmp_client(olt=olt, expected_vendor=utilities.Vendor.DATACOM)
 
     async with client:
@@ -105,44 +105,29 @@ async def _get_datacom_onus(
 
     for snmp_index, type_ in onuif_type.items():
         if type_ == _DATACOM_ONU_GPON_TYPE_CODE:
-            items.append({"snmp_index": snmp_index})
+            items[snmp_index] = {"snmp_index": snmp_index}
 
     for snmp_index, description in onuif_descr.items():
         if (
-            item := next(
-                (item for item in items if item["snmp_index"] == snmp_index),
-                None,
-            )
-        ) is not None:
-            if (match := _GPON_RE.search(description.strip())) is None:
-                continue
-
-            item["olt_id"] = olt.id
-            item["snmp_index"] = snmp_index
-            item["chassis"] = int(match.group(1))
-            item["slot"] = int(match.group(2))
-            item["pon"] = int(match.group(3))
-            item["onu"] = int(match.group(4))
+            snmp_index in items
+            and (match := _GPON_RE.search(description.strip())) is not None
+        ):
+            items[snmp_index]["olt_id"] = olt.id
+            items[snmp_index]["snmp_index"] = snmp_index
+            items[snmp_index]["chassis"] = int(match.group(1))
+            items[snmp_index]["slot"] = int(match.group(2))
+            items[snmp_index]["pon"] = int(match.group(3))
+            items[snmp_index]["onu"] = int(match.group(4))
 
     for snmp_index, onu_name in onuif_name.items():
-        if (
-            item := next(
-                (item for item in items if item["snmp_index"] == snmp_index),
-                None,
-            )
-        ) is not None:
-            item["name"] = onu_name
+        if snmp_index in items:
+            items[snmp_index]["name"] = onu_name
 
-    for snmp_index, status_code in onuif_oper_status.items():
-        if (
-            item := next(
-                (item for item in items if item["snmp_index"] == snmp_index),
-                None,
-            )
-        ) is not None:
-            item["status"] = status_code
+    for snmp_index, status_ in onuif_oper_status.items():
+        if snmp_index in items:
+            items[snmp_index]["status"] = status_
 
-    return [schemas.DatacomDashboardONUOutSchema(**item) for item in items]
+    return [schemas.DatacomDashboardONUOutSchema(**item) for item in items.values()]
 
 
 async def _get_fiberhome_onus(
