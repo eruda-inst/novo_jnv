@@ -3,8 +3,8 @@ from logging.config import fileConfig
 from sqlalchemy import engine_from_config, pool
 
 from alembic import context
-from noname.v1.config import settings
-from noname.v1.database.base_database import Base
+from photon.v1.config import settings
+from photon.v1.database.base_database import Base
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -46,7 +46,7 @@ def run_migrations_offline() -> None:
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
-        version_table="alembic_version_noname",
+        version_table="alembic_version_photon",
     )
 
     with context.begin_transaction():

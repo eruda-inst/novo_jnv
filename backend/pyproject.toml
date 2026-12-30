@@ -1,7 +1,7 @@
 [project]
-name = "noname"
+name = "photon"
 version = "1.0.0"
-description = "Description."
+description = "Backend REST API powering the Nexus full-stack network management and automation platform. Built to unify monitoring, diagnostics, and configuration across multi-vendor instrastructure (OLTs, routers, and switches)."
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
@@ -23,7 +23,7 @@ dependencies = [
 ]
 
 [project.scripts]
-noname = "noname.main:app"
+photon = "photon.main:app"
 
 [build-system]
 requires = ["uv_build>=0.13.8,<0.14.0"]

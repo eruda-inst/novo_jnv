@@ -12,7 +12,7 @@ from typing import Final
 import sqlalchemy as sa
 
 from alembic import op
-from noname.v1.config import settings
+from photon.v1.config import settings
 
 # revision identifiers, used by Alembic.
 revision: str = "24204c320ec5"

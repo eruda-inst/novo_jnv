@@ -14,7 +14,7 @@ from argon2 import PasswordHasher
 from pydantic import EmailStr
 
 from alembic import op
-from noname.v1.config import settings
+from photon.v1.config import settings
 
 # revision identifiers, used by Alembic.
 revision: str = "381755e8b575"

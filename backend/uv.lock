@@ -548,7 +548,7 @@ wheels = [
 ]
 
 [[package]]
-name = "noname"
+name = "photon"
 version = "1.0.0"
 source = { editable = "." }
 dependencies = [

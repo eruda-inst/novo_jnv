@@ -1,0 +1,513 @@
+import datetime as dt
+import re
+from typing import Final
+
+from fastapi import HTTPException, status
+from pydantic import NonNegativeInt, PositiveInt
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from photon.v1 import clients, cruds, models, schemas, utilities
+
+_ALARM_SEVERITY_ORDER: Final[dict[utilities.DatacomAlarmSeverity, int]] = {
+    utilities.DatacomAlarmSeverity.MINOR: 1,
+    utilities.DatacomAlarmSeverity.MAJOR: 2,
+    utilities.DatacomAlarmSeverity.CRITICAL: 3,
+}
+
+
+_SLOT_RE: Final[re.Pattern[str]] = re.compile(
+    r"(\d+/\d+)\s+(\S+)\s+(Master / Primary|Member / Slave|Standalone|Line Card|Standby|Active|None)\s+(\w+)\s+(\S+)"
+)
+_PON_RE: Final[re.Pattern[str]] = re.compile(
+    r"(\d+/\d+/\d+)\s+(\w+)\s+(\w+)\s+(\w+)\s+(\w+)\s+(\S+)"
+)
+_ONU_RE: Final[re.Pattern[str]] = re.compile(
+    r"(\d+/\d+/\d+)\s+(\d+)\s+(\w+)\s+(\w+)\s+(Download in progress(?:\s+\([^)]+\))?|Complete|None)(?:\s+(\S+))?"
+)
+_INFO_RE: Final[re.Pattern[str]] = re.compile(
+    r"ONU Loss of signal|Signal loss of ONU|Receive dying gasp of ONU|Deactivate failure of ONU|Drift of (?:the )?window of ONU|Loss of GEM channel delineation|Loss of acknowledge with ONU|Loss of PLOAM for ONU|Loss of burst of ONU|Loss of frame of ONU|Loss of OMCC channel|Loss of PLOAM channel|Link mismatch of ONU|Auto provisioning fail|ONU auto provisioning fail|ONU down|The ONU has an internal problem/defect or ONU was disconnected from the PON link|ONU equipment failure|ONU password mismatch|ONU self-test failure|Physical equipment error of ONU|Remote defect indication of ONU|Signal degraded of ONU|Signal fail of ONU|Start-up failure of ONU|Transmission interference warning of ONU"
+)
+_FULL_DATETIME_RE: Final[re.Pattern[str]] = re.compile(
+    r"(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})\s+UTC([+-])(\d+)"
+)
+
+
+def _normalize_utc(value: dt.datetime) -> dt.datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=dt.UTC)
+    return value.astimezone(dt.UTC)
+
+
+def _build_ssh_client(olt: models.OLTModel) -> clients.SSHClient:
+    olt_label = olt.name or olt.ip_address
+
+    if not bool(olt.is_active):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"OLT '{olt_label}' está inativa.",
+        )
+
+    if str(olt.protocol) != utilities.Protocol.SSH:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"OLT '{olt_label}' não utiliza protocolo SSH.",
+        )
+
+    if str(olt.vendor) != utilities.Vendor.DATACOM:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Fabricante '{olt.vendor}' não suportado.",
+        )
+
+    plainpassword = schemas.get_fernet().decrypt(str(olt.password).encode()).decode()
+
+    return clients.SSHClient(
+        hostname=str(olt.ip_address),
+        port=int(olt.port),  # type: ignore
+        username=str(olt.username),
+        password=plainpassword,
+    )
+
+
+async def _run_command(olt: models.OLTModel, command: str) -> str:
+    try:
+        async with _build_ssh_client(olt) as ssh:
+            return await ssh.send_command(command)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"{type(exc).__name__}: {exc}",
+        ) from exc
+
+
+def _sort_datacom_slots(
+    slots: list[schemas.DatacomSlotOutSchema],
+    sort_by: utilities.SortDatacomSlotsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.DatacomSlotOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "id":
+        return sorted(slots, key=lambda slot: slot.id, reverse=is_desc)
+
+    if sort_by == "model":
+        return sorted(
+            slots, key=lambda slot: (slot.model.lower(), slot.id), reverse=is_desc
+        )
+
+    if sort_by == "role":
+        return sorted(
+            slots, key=lambda slot: (slot.role.lower(), slot.id), reverse=is_desc
+        )
+
+    if sort_by == "status":
+        return sorted(
+            slots, key=lambda slot: (slot.status.lower(), slot.id), reverse=is_desc
+        )
+
+    return sorted(
+        slots,
+        key=lambda slot: (slot.firmware_version.lower(), slot.id),
+        reverse=is_desc,
+    )
+
+
+def _sort_datacom_pons(
+    pons: list[schemas.DatacomPONOutSchema],
+    sort_by: utilities.SortDatacomPONsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.DatacomPONOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "id":
+        return sorted(pons, key=lambda pon: pon.id, reverse=is_desc)
+
+    if sort_by == "ds_fec":
+        return sorted(
+            pons, key=lambda pon: (pon.ds_fec.lower(), pon.id), reverse=is_desc
+        )
+
+    if sort_by == "us_fec":
+        return sorted(
+            pons, key=lambda pon: (pon.us_fec.lower(), pon.id), reverse=is_desc
+        )
+
+    if sort_by == "admin":
+        return sorted(
+            pons, key=lambda pon: (pon.admin.lower(), pon.id), reverse=is_desc
+        )
+
+    if sort_by == "link":
+        return sorted(pons, key=lambda pon: (pon.link.lower(), pon.id), reverse=is_desc)
+
+    with_transceiver = sorted(
+        (pon for pon in pons if pon.transceiver_type is not None),
+        key=lambda pon: ((pon.transceiver_type or "").lower(), pon.id),
+        reverse=is_desc,
+    )
+    without_transceiver = sorted(
+        (pon for pon in pons if pon.transceiver_type is None),
+        key=lambda pon: pon.id,
+        reverse=is_desc,
+    )
+
+    return with_transceiver + without_transceiver
+
+
+def _sort_datacom_onus(
+    onus: list[schemas.DatacomONUOutSchema],
+    sort_by: utilities.SortDatacomONUsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.DatacomONUOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "id":
+        return sorted(onus, key=lambda onu: onu.id, reverse=is_desc)
+
+    if sort_by == "serial":
+        return sorted(
+            onus, key=lambda onu: (onu.serial.lower(), onu.id), reverse=is_desc
+        )
+
+    if sort_by == "oper_state":
+        return sorted(
+            onus, key=lambda onu: (onu.oper_state.lower(), onu.id), reverse=is_desc
+        )
+
+    if sort_by == "software_download_state":
+        return sorted(
+            onus,
+            key=lambda onu: (onu.software_download_state.lower(), onu.id),
+            reverse=is_desc,
+        )
+
+    with_name = sorted(
+        (onu for onu in onus if onu.name is not None),
+        key=lambda onu: ((onu.name or "").lower(), onu.id),
+        reverse=is_desc,
+    )
+    without_name = sorted(
+        (onu for onu in onus if onu.name is None),
+        key=lambda onu: onu.id,
+        reverse=is_desc,
+    )
+
+    return with_name + without_name
+
+
+def _sort_datacom_alarms(
+    alarms: list[schemas.DatacomAlarmOutSchema],
+    sort_by: utilities.SortDatacomAlarmsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+) -> list[schemas.DatacomAlarmOutSchema]:
+    is_desc = sort_order == "desc"
+
+    if sort_by == "time":
+        return sorted(
+            alarms,
+            key=lambda alarm: (alarm.time, alarm.id),
+            reverse=is_desc,
+        )
+
+    if sort_by == "unstable":
+        return sorted(
+            alarms,
+            key=lambda alarm: (alarm.unstable.value, alarm.id),
+            reverse=is_desc,
+        )
+
+    if sort_by == "name":
+        return sorted(
+            alarms,
+            key=lambda alarm: (alarm.name.lower(), alarm.id),
+            reverse=is_desc,
+        )
+
+    return sorted(
+        alarms,
+        key=lambda alarm: (_ALARM_SEVERITY_ORDER[alarm.severity], alarm.id),
+        reverse=is_desc,
+    )
+
+
+async def get_datacom_slots(
+    db: AsyncSession,
+    olt_id: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortDatacomSlotsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    model: str | None = None,
+    role: utilities.DatacomSlotRole | None = None,
+    status: utilities.DatacomSlotStatus | None = None,
+    firmware_version: str | None = None,
+) -> tuple[NonNegativeInt, list[schemas.DatacomSlotOutSchema]]:
+    olt = await cruds.get_olt_by(db=db, id=olt_id)
+    output = await _run_command(olt=olt, command="show platform | nomore")
+    slots: list[schemas.DatacomSlotOutSchema] = []
+
+    for line in output.splitlines():
+        if (match := _SLOT_RE.search(line.strip())) is None:
+            continue
+
+        slots.append(
+            schemas.DatacomSlotOutSchema(
+                id=int(match.group(1).split("/")[1]),
+                model=match.group(2),
+                role=utilities.DatacomSlotRole(match.group(3)),
+                status=utilities.DatacomSlotStatus(match.group(4)),
+                firmware_version=match.group(5),
+            )
+        )
+
+    if model is not None and model.strip():
+        model_filter = model.strip().lower()
+        slots = [slot for slot in slots if model_filter in slot.model.lower()]
+
+    if role is not None:
+        slots = [slot for slot in slots if slot.role == role]
+
+    if status is not None:
+        slots = [slot for slot in slots if status == slot.status]
+
+    if firmware_version is not None and firmware_version.strip():
+        firmware_version_filter = firmware_version.strip().lower()
+        slots = [
+            slot
+            for slot in slots
+            if firmware_version_filter in slot.firmware_version.lower()
+        ]
+
+    slots = _sort_datacom_slots(slots=slots, sort_by=sort_by, sort_order=sort_order)
+
+    item_count = len(slots)
+    offset = (page - 1) * limit
+    paginated_slots = slots[offset : offset + limit]
+
+    return item_count, paginated_slots
+
+
+async def get_datacom_pons(
+    db: AsyncSession,
+    olt_id: PositiveInt,
+    slot: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortDatacomPONsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    ds_fec: utilities.EnabledDisabled | None = None,
+    us_fec: utilities.EnabledDisabled | None = None,
+    admin: utilities.EnabledDisabled | None = None,
+    link: utilities.UpDown | None = None,
+    transceiver_type: str | None = None,
+) -> tuple[NonNegativeInt, list[schemas.DatacomPONOutSchema]]:
+    olt = await cruds.get_olt_by(db=db, id=olt_id)
+    output = await _run_command(
+        olt=olt, command=f"show interface gpon 1/{slot} brief | nomore"
+    )
+    pons: list[schemas.DatacomPONOutSchema] = []
+
+    for line in output.splitlines():
+        if (match := _PON_RE.search(line.strip())) is None:
+            continue
+
+        pons.append(
+            schemas.DatacomPONOutSchema(
+                slot=slot,
+                id=int(match.group(1).split("/")[2]),
+                ds_fec=utilities.EnabledDisabled(match.group(2)),
+                us_fec=utilities.EnabledDisabled(match.group(3)),
+                admin=utilities.EnabledDisabled(match.group(4)),
+                link=utilities.UpDown(match.group(5)),
+                transceiver_type=(
+                    None if match.group(6).upper() == "N/A" else match.group(6)
+                ),
+            )
+        )
+
+    if ds_fec is not None:
+        pons = [pon for pon in pons if pon.ds_fec == ds_fec]
+
+    if us_fec is not None:
+        pons = [pon for pon in pons if pon.us_fec == us_fec]
+
+    if admin is not None:
+        pons = [pon for pon in pons if pon.admin == admin]
+
+    if link is not None:
+        pons = [pon for pon in pons if pon.link == link]
+
+    if transceiver_type is not None and transceiver_type.strip():
+        transceiver_type_filter = transceiver_type.strip().lower()
+        pons = [
+            pon
+            for pon in pons
+            if pon.transceiver_type is not None
+            and transceiver_type_filter in pon.transceiver_type.lower()
+        ]
+
+    pons = _sort_datacom_pons(pons=pons, sort_by=sort_by, sort_order=sort_order)
+
+    item_count = len(pons)
+    offset = (page - 1) * limit
+    paginated_pons = pons[offset : offset + limit]
+
+    return item_count, paginated_pons
+
+
+async def get_datacom_onus(
+    db: AsyncSession,
+    olt_id: PositiveInt,
+    slot: PositiveInt,
+    pon: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortDatacomONUsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    serial: str | None = None,
+    oper_state: utilities.UpDown | None = None,
+    software_download_state: utilities.DatacomONUSoftwareDownloadState | None = None,
+    name: str | None = None,
+) -> tuple[NonNegativeInt, list[schemas.DatacomONUOutSchema]]:
+    olt = await cruds.get_olt_by(db=db, id=olt_id)
+    output = await _run_command(
+        olt=olt, command=f"show interface gpon 1/{slot}/{pon} onu | nomore"
+    )
+    onus: list[schemas.DatacomONUOutSchema] = []
+
+    for line in output.splitlines():
+        if (match := _ONU_RE.search(line.strip())) is None:
+            continue
+
+        onus.append(
+            schemas.DatacomONUOutSchema(
+                slot=slot,
+                pon=pon,
+                id=int(match.group(2)),
+                serial=match.group(3),
+                oper_state=utilities.UpDown(match.group(4)),
+                software_download_state=match.group(5),
+                name=match.group(6),
+            )
+        )
+
+    if serial is not None and serial.strip():
+        serial_filter = serial.strip().lower()
+        onus = [onu for onu in onus if serial_filter in onu.serial.lower()]
+
+    if oper_state is not None:
+        onus = [onu for onu in onus if onu.oper_state == oper_state]
+
+    if software_download_state is not None:
+        if (
+            software_download_state
+            == utilities.DatacomONUSoftwareDownloadState.IN_PROGRESS
+        ):
+            onus = [
+                onu
+                for onu in onus
+                if onu.software_download_state.startswith(software_download_state)
+            ]
+        else:
+            onus = [
+                onu
+                for onu in onus
+                if onu.software_download_state == software_download_state
+            ]
+
+    if name is not None and name.strip():
+        name_filter = name.strip().lower()
+        onus = [
+            onu
+            for onu in onus
+            if onu.name is not None and name_filter in onu.name.lower()
+        ]
+
+    onus = _sort_datacom_onus(onus=onus, sort_by=sort_by, sort_order=sort_order)
+
+    item_count = len(onus)
+    offset = (page - 1) * limit
+    paginated_onus = onus[offset : offset + limit]
+
+    return item_count, paginated_onus
+
+
+async def get_datacom_alarms(
+    db: AsyncSession,
+    olt_id: PositiveInt,
+    slot: PositiveInt,
+    pon: PositiveInt,
+    page: PositiveInt,
+    limit: PositiveInt,
+    sort_by: utilities.SortDatacomAlarmsBy,
+    sort_order: utilities.SortOrderQueryParameter,
+    onu: NonNegativeInt | None = None,
+    name: utilities.DatacomAlarmName | None = None,
+    severity: utilities.DatacomAlarmSeverity | None = None,
+    unstable: utilities.DatacomAlarmUnstable | None = None,
+    start_time: dt.datetime | None = None,
+    end_time: dt.datetime | None = None,
+) -> tuple[NonNegativeInt, list[schemas.DatacomAlarmOutSchema]]:
+    olt = await cruds.get_olt_by(db=db, id=olt_id)
+
+    if onu is not None:
+        command = f'show alarm | include "gpon-1/{slot}/{pon}/{onu} " | nomore | tab'
+    else:
+        command = f"show alarm | include 1/{slot}/{pon}/ | nomore | tab"
+
+    output = await _run_command(olt=olt, command=command)
+    alarms: list[schemas.DatacomAlarmOutSchema] = []
+
+    for line in output.splitlines():
+        if not (alarm := line.strip()):
+            continue
+
+        if (match_info := _INFO_RE.search(alarm)) is None:
+            continue
+
+        if (match_time := _FULL_DATETIME_RE.search(alarm)) is None:
+            continue
+
+        dt_part, sign, offset = match_time.groups()
+        time_iso = f"{dt_part}{sign}{offset.zfill(2)}"
+        time_utc = dt.datetime.fromisoformat(time_iso)
+
+        fields = alarm.split()
+
+        alarms.append(
+            schemas.DatacomAlarmOutSchema(
+                id=int(fields[1].split("/")[-1]),
+                slot=slot,
+                pon=pon,
+                name=utilities.DatacomAlarmName(fields[2]),
+                info=match_info.group(),
+                time=time_utc,
+                unstable=utilities.DatacomAlarmUnstable(fields[-2]),
+                severity=utilities.DatacomAlarmSeverity(fields[-1]),
+            )
+        )
+
+    if name is not None:
+        alarms = [alarm for alarm in alarms if alarm.name == name]
+
+    if severity is not None:
+        alarms = [alarm for alarm in alarms if alarm.severity == severity]
+
+    if unstable is not None:
+        alarms = [alarm for alarm in alarms if alarm.unstable == unstable]
+
+    if start_time is not None:
+        start_time_utc = _normalize_utc(start_time)
+        alarms = [alarm for alarm in alarms if alarm.time >= start_time_utc]
+
+    if end_time is not None:
+        end_time_utc = _normalize_utc(end_time)
+        alarms = [alarm for alarm in alarms if alarm.time <= end_time_utc]
+
+    alarms = _sort_datacom_alarms(alarms=alarms, sort_by=sort_by, sort_order=sort_order)
+
+    item_count = len(alarms)
+    offset = (page - 1) * limit
+    paginated_alarms = alarms[offset : offset + limit]
+
+    return item_count, paginated_alarms
