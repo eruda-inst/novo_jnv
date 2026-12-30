@@ -187,7 +187,7 @@ async def _get_vsol_onus(
         if id in items:
             items[id]["serial_number"] = serial_number
 
-    return [schemas.VSOLDashboardONUOutSchema(**item) for item in items]
+    return [schemas.VSOLDashboardONUOutSchema(**item) for item in items.values()]
 
 
 def _sort_datacom_onus(
